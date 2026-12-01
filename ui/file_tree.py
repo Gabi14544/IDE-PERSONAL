@@ -4,6 +4,9 @@ Lightweight file explorer using QFileSystemModel with QSortFilterProxyModel
 to strictly ignore heavy folders (.venv, __pycache__, node_modules, etc.)
 """
 
+from pathlib import Path
+from core.docker import has_docker_icon
+
 import os
 import shutil
 from PyQt6.QtWidgets import (
@@ -16,7 +19,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QApplication,
 )
-from PyQt6.QtGui import QFileSystemModel
+from PyQt6.QtGui import QFileSystemModel, QIcon
 from PyQt6.QtCore import Qt, QDir, QSortFilterProxyModel, pyqtSignal, QModelIndex
 
 from core.config import IGNORED_DIRS, IGNORED_EXTENSIONS, THEME
@@ -24,6 +27,18 @@ from core.config import IGNORED_DIRS, IGNORED_EXTENSIONS, THEME
 
 class IgnoreFilterProxyModel(QSortFilterProxyModel):
     """Filters out heavy folders and binary extensions to protect Celeron CPU & RAM."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.docker_icon = QIcon(str(Path(__file__).resolve().parents[1] / "assets/docker.svg"))
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if role == Qt.ItemDataRole.DecorationRole and index.column() == 0:
+            model = self.sourceModel()
+            source = self.mapToSource(index)
+            if not model.isDir(source) and has_docker_icon(Path(model.filePath(source))):
+                return self.docker_icon
+        return super().data(index, role)
 
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
         model: QFileSystemModel = self.sourceModel()

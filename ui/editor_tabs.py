@@ -4,13 +4,15 @@ Handles multiple open files, tab switching, modification indicators (*),
 saving, and lint/formatting integration with dynamic theme switching.
 """
 
+from pathlib import Path
+from core.docker import has_docker_icon
 import os
 from PyQt6.QtWidgets import (
     QTabWidget,
     QMessageBox,
 )
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QIcon
 
 from ui.code_editor import CodeEditor
 from core.linter_runner import LinterRunner
@@ -115,6 +117,8 @@ class EditorTabs(QTabWidget):
 
         tab_title = os.path.basename(filepath)
         index = self.addTab(editor, tab_title)
+        if has_docker_icon(Path(filepath)):
+            self.setTabIcon(index, QIcon(str(Path(__file__).resolve().parents[1] / "assets/docker.svg")))
         self.setTabToolTip(index, filepath)
         self._editors[filepath] = editor
         self._modified_states[filepath] = False

@@ -7,8 +7,8 @@ from pathlib import Path
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 TEMPLATES = {
-    "Dockerfile": 'FROM alpine:3.21\nWORKDIR /app\nCOPY . .\nCMD ["echo", "Hola desde Docker"]\n',
-    ".dockerignore": ".git\n.venv\n__pycache__\n*.pyc\n.env\n.env.*\nnode_modules\n",
+    "Dockerfile": "",
+    ".dockerignore": ".git\n**/.venv\n**/__pycache__\n**/*.pyc\n**/.env\n**/.env.*\n**/node_modules\n**/target\n",
     "compose.yaml": "services:\n  app:\n    build: .\n",
 }
 
@@ -17,11 +17,21 @@ def file_kind(name: str) -> str | None:
     name = name.lower()
     if name.endswith(".dockerignore"):
         return "ignore"
-    if name == "dockerfile" or name.startswith("dockerfile.") or name.endswith(".dockerfile"):
+    if name in ("dockerfile", "containerfile") or name.startswith(("dockerfile.", "containerfile.")) or name.endswith((".dockerfile", ".containerfile")):
         return "dockerfile"
     if name.startswith(("compose.", "docker-compose.")) and name.endswith((".yaml", ".yml")):
         return "compose"
+    if name.startswith("docker-bake.") and name.endswith((".hcl", ".json")):
+        return "bake"
+    if name in {"daemon.json", "buildkitd.toml"} or (name.startswith("docker-stack.") and name.endswith((".yaml", ".yml"))):
+        return "config"
     return None
+
+
+def has_docker_icon(path: Path) -> bool:
+    return bool(file_kind(path.name) or (
+        path.parent.name == ".docker" and path.name in {"config.json", "settings.json"}
+    ))
 
 
 def docker_command(path: Path, project: Path, action: str) -> tuple[list[str], str]:

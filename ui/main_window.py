@@ -4,6 +4,7 @@ PyMint IDE - Compact native workspace for small Linux laptops.
 
 import os
 import shutil
+from itertools import islice
 from pathlib import Path
 
 from core.docker import COMPOSE_FILES, TEMPLATES, docker_command, file_kind
@@ -37,6 +38,8 @@ from core.git_manager import GitManager
 from core.service_guard import ServiceGuard, MemoryMonitor
 
 from ui.file_tree import FileTreePanel
+from ui.docker_wizard import offer_dockerfile
+from core.docker_authoring import project_files
 from ui.editor_tabs import EditorTabs
 from ui.terminal_panel import TerminalPanel
 from ui.git_panel import GitPanel
@@ -95,7 +98,9 @@ class MainWindow(QMainWindow):
         self._init_ui()
         self._init_menu()
         self._init_statusbar()
+        self._offered_dockerfiles = set()
         self._connect_signals()
+        QTimer.singleShot(0, self._discover_dockerfile)
         self.apply_theme(self.current_theme_name)
 
         # System services are checked only when their menu is opened.
@@ -405,9 +410,50 @@ class MainWindow(QMainWindow):
                                  ("Iniciar Compose", "up"), ("Bajar Compose", "down")):
             docker.addAction(label, lambda checked=False, op=operation: self._run_docker(op))
         docker.addSeparator()
+        docker.addAction("Generar Dockerfile del proyecto…", self._generate_dockerfile)
         templates = docker.addMenu("Crear o abrir archivo")
         for name in TEMPLATES:
             templates.addAction(name, lambda checked=False, filename=name: self._docker_template(filename))
+
+    def _offer_dockerfile(self, filename):
+        path = Path(filename).resolve()
+        if file_kind(path.name) != "dockerfile" or path in self._offered_dockerfiles:
+            return
+        self._offered_dockerfiles.add(path)
+        offer_dockerfile(self, path)
+
+    def _discover_dockerfile(self):
+        root = Path(self.project_dir).resolve()
+        preferred = root / "Dockerfile"
+        if preferred.is_file() and not preferred.is_symlink():
+            self._offer_dockerfile(preferred)
+            return
+        files = project_files(root)
+
+        def check_batch():
+            if self._closing_confirmed or Path(self.project_dir).resolve() != root:
+                return
+            batch = list(islice(files, 128))
+            for path in batch:
+                if file_kind(path.name) == "dockerfile" and not path.is_symlink():
+                    self._offer_dockerfile(path)
+                    return
+            if len(batch) == 128:
+                QTimer.singleShot(1, check_batch)
+
+        check_batch()
+
+    def _generate_dockerfile(self):
+        editor = self.editor_tabs.current_editor()
+        if editor and file_kind(Path(editor.filepath).name) == "dockerfile":
+            offer_dockerfile(self, Path(editor.filepath).resolve())
+        else:
+            path = Path(self.project_dir).resolve() / "Dockerfile"
+            if path.is_file():
+                self._offered_dockerfiles.add(path)
+                offer_dockerfile(self, path)
+            else:
+                self._docker_template("Dockerfile")
 
     def _docker_template(self, name):
         path = Path(self.project_dir) / name
@@ -495,6 +541,7 @@ class MainWindow(QMainWindow):
         self.lbl_status_msg.setText(clean)
 
     def _connect_signals(self):
+        self.editor_tabs.file_opened.connect(self._offer_dockerfile)
         # File explorer to editor tabs
         self.file_tree.file_double_clicked.connect(self.editor_tabs.open_file)
         self.file_tree.folder_opened_in_terminal.connect(
@@ -706,7 +753,9 @@ class MainWindow(QMainWindow):
             self.editor_tabs.open_file(filepath)
 
     def set_project_directory(self, folder_path: str):
+        self._offered_dockerfiles.clear()
         self.project_dir = folder_path
+        QTimer.singleShot(0, self._discover_dockerfile)
         settings.set_last_directory(folder_path)
         folder_name = os.path.basename(folder_path) or folder_path
         self.setWindowTitle(f"{APP_NAME} - {folder_name}")

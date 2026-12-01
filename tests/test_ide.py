@@ -505,6 +505,26 @@ class WorkspaceTests(unittest.TestCase):
 
 
 class CompletionTests(unittest.TestCase):
+    def test_docker_completion_popup_inserts_instruction_and_stage(self):
+        from ui.code_editor import CodeEditor
+
+        with tempfile.TemporaryDirectory() as root:
+            editor = CodeEditor(str(Path(root) / "Dockerfile.dev"))
+            self.addCleanup(editor.close)
+            editor.show()
+            editor.activateWindow()
+            editor.setFocus()
+            wait_for(editor.hasFocus)
+            QTest.keyClicks(editor, "fro")
+            wait_for(lambda: editor.SendScintilla(editor.SCI_AUTOCACTIVE))
+            QTest.keyClick(editor, Qt.Key.Key_Return)
+            self.assertEqual(editor.text(), "FROM")
+            editor.setText("FROM alpine AS builder\nCOPY --from=bu")
+            editor.setCursorPosition(1, len("COPY --from=bu"))
+            QTest.keyClick(editor, Qt.Key.Key_Space, Qt.KeyboardModifier.ControlModifier)
+            QTest.keyClick(editor, Qt.Key.Key_Return)
+            self.assertTrue(editor.text().endswith("COPY --from=builder"))
+
     def test_worker_starts_on_demand_and_completes(self):
         worker = LSPWorker()
         self.assertFalse(worker.isRunning())

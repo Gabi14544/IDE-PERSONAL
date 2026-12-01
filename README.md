@@ -12,7 +12,13 @@ IDE nativo para Python y Rust en Linux. La interfaz usa PyQt6 y QScintilla; la t
 
 ## Docker
 
-Desde **Docker → Crear o abrir archivo** podés preparar un `Dockerfile`, un `.dockerignore` y un `compose.yaml` en la raíz del proyecto. Si el archivo existe, se abre para editarlo. La plantilla ejecuta un saludo para comprobar la instalación. Adaptá su comando a tu aplicación.
+Desde **Docker → Crear o abrir archivo** podés preparar un `Dockerfile`, un `.dockerignore` y un `compose.yaml` en la raíz del proyecto. Si el archivo existe, se abre para editarlo. Al crear o abrir un Dockerfile, o al entrar a un proyecto que ya tiene uno, podés elegir **Editar manualmente** o **Analizar proyecto**. Para volver a abrir el asistente usá **Docker → Generar Dockerfile del proyecto**.
+
+En edición manual, las sugerencias aparecen al escribir o con **Ctrl+Espacio**. Incluyen instrucciones, opciones, etapas declaradas para `COPY --from=`, variables `ARG`/`ENV` y rutas para `COPY` y `ADD`. Aceptá una sugerencia con Enter.
+
+El asistente recorre el proyecto, omite cachés y dependencias instaladas y permite elegir un servicio si hay varios. Reconoce proyectos Python, Node.js, Rust y Go. Usa los manifiestos, archivos de bloqueo compatibles y puntos de entrada detectados para proponer el Dockerfile. Revisá la base, las dependencias de sistema y el comando de inicio en la vista previa. **Guardar y construir** guarda la receta y construye la imagen en la terminal. Si falta `.dockerignore`, crea uno con exclusiones para Git, entornos, cachés y archivos de variables.
+
+El explorador y las pestañas identifican con la ballena Docker los Dockerfiles y variantes, archivos Compose, Bake, Stack, exclusiones y configuraciones Docker reconocidas. El icono proviene de [Simple Icons](https://github.com/simple-icons/simple-icons/blob/13.0.0/icons/docker.svg). Referencias de sintaxis: [Dockerfile](https://docs.docker.com/reference/dockerfile/), [Compose](https://docs.docker.com/reference/compose-file/) y [Bake](https://docs.docker.com/build/bake/reference/).
 
 - Con un Dockerfile abierto, **F5** guarda los cambios, construye la imagen y ejecuta su comando en un contenedor interactivo. Al salir se elimina el contenedor. Para crear solo la imagen, usá **Docker → Construir imagen**.
 - El contexto de construcción es la carpeta del proyecto, incluso para un `Dockerfile.dev` en una subcarpeta. Para archivos externos se usa su propia carpeta. Docker aplica las exclusiones de `.dockerignore` durante la construcción.

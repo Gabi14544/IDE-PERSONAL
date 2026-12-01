@@ -22,6 +22,8 @@ from PyQt6.Qsci import (
     QsciLexerProperties,
 )
 
+from pathlib import Path
+from core.docker_authoring import suggestions
 from core.docker import file_kind
 from core.config import settings, AUTOCOMPLETE_DEBOUNCE_MS
 from ui.themes import get_theme, style_lexer
@@ -136,6 +138,7 @@ class CodeEditor(QsciScintilla):
     def __init__(self, filepath: str = "", lsp_worker=None, theme_dict: dict = None, parent=None):
         super().__init__(parent)
         self.filepath = filepath
+        self.is_dockerfile = file_kind(Path(filepath).name) == "dockerfile"
         self.lsp_worker = lsp_worker
         self.theme = theme_dict or get_theme(settings.get_theme())
         self._current_req_id = 0
@@ -381,7 +384,7 @@ class CodeEditor(QsciScintilla):
 
     def _on_text_changed(self):
         """Debounce autocompletion request on text modification."""
-        if not self.hasFocus() or not (self.filepath.endswith(".py") or self.filepath.endswith(".rs")):
+        if not self.hasFocus() or not (self.is_dockerfile or self.filepath.endswith((".py", ".rs"))):
             return
         self._debounce_timer.start()
 
@@ -447,6 +450,24 @@ class CodeEditor(QsciScintilla):
 
     def _trigger_completion(self):
         """Send completion request: in-memory for Rust, LSP worker for Python."""
+        if self.is_dockerfile:
+            if not self.hasFocus():
+                return
+            line, col = self.getCursorPosition()
+            pos = self.positionFromLineIndex(line, col)
+            project = Path(getattr(self.window(), "project_dir", Path(self.filepath).parent)).resolve()
+            if not Path(self.filepath).resolve().is_relative_to(project):
+                project = Path(self.filepath).resolve().parent
+            before = self.text().encode("utf-8")[:pos].decode("utf-8")
+            previous, _, current = before.rpartition("\n")
+            prefix, items = suggestions(previous, current, project)
+            if items:
+                self.SendScintilla(self.SCI_AUTOCSETSEPARATOR, ord("\n"))
+                self.SendScintilla(self.SCI_AUTOCSETIGNORECASE, 1)
+                self.SendScintilla(self.SCI_AUTOCSHOW, len(prefix.encode()), "\n".join(items).encode())
+            else:
+                self.SendScintilla(self.SCI_AUTOCCANCEL)
+            return
         if self.filepath.endswith(".rs"):
             self._trigger_rust_completion()
             return
