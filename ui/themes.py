@@ -6,6 +6,8 @@ Cursor Midnight Dark, and VS Code Light Hybrid.
 
 from pathlib import Path
 
+from core.config import DEFAULT_THEME_NAME
+
 from PyQt6.QtGui import QColor
 from PyQt6.Qsci import (
     QsciLexerPython,
@@ -211,7 +213,19 @@ THEMES["Graphite"] = {
     "syntax_keyword": "#c3a6ff", "syntax_string": "#a2c98d", "syntax_comment": "#7b8797",
     "syntax_func": "#82aaff", "syntax_number": "#e5bc8a",
 }
-DEFAULT_THEME_NAME = "Graphite"
+THEMES[DEFAULT_THEME_NAME] = {
+    **THEMES["Graphite"],
+    "name": DEFAULT_THEME_NAME,
+    "canvas_bg": "#0e0e12", "header_bg": "#141418", "card_bg": "#19191f",
+    "surface": "#25242e", "surface_hover": "#34323f", "card_border": "#323139",
+    "text": "#f2f1f5", "text_muted": "#acaab7", "input_bg": "#101014",
+    "accent": "#c5b0ff", "accent_hover": "#d8caff", "editor_caret": "#d8caff",
+    "editor_bg": "#18181d", "editor_fg": "#eeedf2", "editor_selection": "#49405f",
+    "editor_current_line": "#202026", "editor_line_num_bg": "#18181d",
+    "editor_line_num_fg": "#93909f", "terminal_bg": "#121216", "terminal_fg": "#eeedf2",
+    "syntax_identifier": "#eeedf2", "syntax_func": "#bbcbf7", "syntax_comment": "#a09ba9",
+    "syntax_string": "#aad6bd", "syntax_keyword": "#d1b6ff", "blue": "#bbcbf7",
+}
 
 
 def get_theme_names() -> list:
@@ -268,9 +282,9 @@ def generate_qss(theme: dict) -> str:
         QComboBox QAbstractItemView {{ background: {t['card_bg']}; color: {t['text']}; selection-background-color: {t['surface_hover']}; }}
         QTabWidget::pane {{ border: none; }}
         QTabBar {{ background: {t['header_bg']}; }}
-        QTabBar::tab {{ background: {t['header_bg']}; color: {t['text_muted']}; padding: 7px 14px;
+        QTabBar::tab {{ background: {t['header_bg']}; color: {t['text_muted']}; padding: 6px 12px;
             border: none; border-bottom: 2px solid transparent; }}
-        QTabBar::tab:selected {{ background: {t['card_bg']}; color: {t['text']}; border-bottom: 2px solid {t['accent']}; }}
+        QTabBar::tab:selected {{ background: {t['card_bg']}; color: {t['text']}; border-bottom: 1px solid {t['accent']}; }}
         QTabBar::close-button {{ image: url("{close_icon}"); width: 12px; height: 12px; }}
         QTabBar::close-button:hover {{ background: {t['surface_hover']}; }}
         QTabBar::tab:hover:!selected {{ background: {t['surface']}; }}

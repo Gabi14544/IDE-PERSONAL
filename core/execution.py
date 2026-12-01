@@ -5,11 +5,17 @@ import shutil
 from pathlib import Path
 
 from core.config import settings
+from core.docker import docker_command, file_kind
 
 
 def command_for_file(filepath: str, project_dir: str) -> tuple[list[str], str]:
     path = Path(filepath).resolve()
     cwd = str(Path(project_dir).resolve())
+    kind = file_kind(path.name)
+    if kind == "ignore":
+        raise ValueError("Docker aplica este archivo al construir. Ejecutá el Dockerfile con F5.")
+    if kind in ("dockerfile", "compose"):
+        return docker_command(path, Path(cwd), "run" if kind == "dockerfile" else "up")
     if path.suffix.lower() == ".py":
         python = (
             settings.get_venv_python(str(path.parent))

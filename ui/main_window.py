@@ -4,6 +4,9 @@ PyMint IDE - Compact native workspace for small Linux laptops.
 
 import os
 import shutil
+from pathlib import Path
+
+from core.docker import COMPOSE_FILES, TEMPLATES, docker_command, file_kind
 
 from core.execution import command_for_file
 from PyQt6.QtWidgets import (
@@ -220,11 +223,11 @@ class MainWindow(QMainWindow):
         welcome_layout = QVBoxLayout(welcome)
         welcome_layout.setContentsMargins(32, 24, 32, 24)
         welcome_layout.addStretch()
-        title = QLabel("Tu espacio para crear.")
+        title = QLabel("Abrir un archivo")
         title.setObjectName("welcomeTitle")
         title.setWordWrap(True)
         welcome_layout.addWidget(title)
-        subtitle = QLabel("Abrí un archivo del explorador y empezá a programar.")
+        subtitle = QLabel("Elegí un archivo del explorador para empezar a editar.")
         subtitle.setObjectName("mutedLabel")
         subtitle.setWordWrap(True)
         welcome_layout.addWidget(subtitle)
@@ -395,6 +398,55 @@ class MainWindow(QMainWindow):
         menu_run.addAction(act_cargo_init)
 
         menu_run.addSeparator()
+
+        docker = menubar.addMenu("&Docker")
+        for label, operation in (("Construir imagen", "build"),
+                                 ("Construir y ejecutar contenedor", "run"),
+                                 ("Iniciar Compose", "up"), ("Bajar Compose", "down")):
+            docker.addAction(label, lambda checked=False, op=operation: self._run_docker(op))
+        docker.addSeparator()
+        templates = docker.addMenu("Crear o abrir archivo")
+        for name in TEMPLATES:
+            templates.addAction(name, lambda checked=False, filename=name: self._docker_template(filename))
+
+    def _docker_template(self, name):
+        path = Path(self.project_dir) / name
+        try:
+            with path.open("x", encoding="utf-8") as stream:
+                stream.write(TEMPLATES[name])
+        except FileExistsError:
+            if not path.is_file():
+                self.set_status_message(f"No se puede abrir {name} como archivo")
+                return
+        except OSError as error:
+            self.set_status_message(str(error))
+            return
+        self.editor_tabs.open_file(str(path))
+
+    def _run_docker(self, operation):
+        project = Path(self.project_dir).resolve()
+        editor = self.editor_tabs.current_editor()
+        active = Path(editor.filepath).resolve() if editor else None
+        compose = operation in ("up", "down")
+        kind = "compose" if compose else "dockerfile"
+        if active and file_kind(active.name) == kind:
+            target = active
+        elif compose:
+            target = next((project / name for name in COMPOSE_FILES if (project / name).is_file()),
+                          project / COMPOSE_FILES[0])
+        else:
+            target = project / "Dockerfile"
+        if self.terminal_panel.run_is_active():
+            self.set_status_message("Ya hay una ejecución activa. Usá Shift+F5 para detenerla.")
+            return
+        if not self.editor_tabs.save_all():
+            return
+        try:
+            argv, cwd = docker_command(target, project, operation)
+        except ValueError as error:
+            self.set_status_message(str(error))
+            return
+        self._start_run(argv, cwd, target.name)
 
     def _init_statusbar(self):
         self.status_bar = self.statusBar()
@@ -688,7 +740,10 @@ class MainWindow(QMainWindow):
         if self.terminal_panel.run_is_active():
             self.set_status_message("Ya hay una ejecución activa. Detenela antes de volver a ejecutar.")
             return
-        if not self.editor_tabs.save_file(editor.filepath):
+        if file_kind(Path(editor.filepath).name) in ("dockerfile", "compose"):
+            if not self.editor_tabs.save_all():
+                return
+        elif not self.editor_tabs.save_file(editor.filepath):
             self.set_status_message("No se pudo guardar el archivo; ejecución cancelada")
             return
         try:
@@ -696,13 +751,16 @@ class MainWindow(QMainWindow):
         except ValueError as error:
             self.set_status_message(str(error))
             return
+        self._start_run(command, cwd, os.path.basename(editor.filepath))
+
+    def _start_run(self, command, cwd, name):
         self.terminal_island.show()
         try:
-            self.terminal_panel.run_command(command, cwd, os.path.basename(editor.filepath))
+            self.terminal_panel.run_command(command, cwd, name)
         except OSError as error:
             self.set_status_message(f"No se pudo iniciar la ejecución: {error}")
             return
-        self.set_status_message(f"Ejecutando: {os.path.basename(editor.filepath)}")
+        self.set_status_message(f"Ejecutando: {name}")
 
     def cargo_check(self):
         """Executes CARGO_BUILD_JOBS=1 cargo check in the integrated terminal."""

@@ -22,8 +22,23 @@ from PyQt6.Qsci import (
     QsciLexerProperties,
 )
 
+from core.docker import file_kind
 from core.config import settings, AUTOCOMPLETE_DEBOUNCE_MS
 from ui.themes import get_theme, style_lexer
+
+
+class DockerfileLexer(QsciLexerBash):
+    """Highlight build instructions alongside shell fragments in RUN steps."""
+
+    def keywords(self, set_num):
+        base = super().keywords(set_num) or ""
+        if set_num != 1:
+            return base
+        instructions = (
+            "ADD ARG CMD COPY ENTRYPOINT ENV EXPOSE FROM HEALTHCHECK LABEL "
+            "MAINTAINER ONBUILD RUN SHELL STOPSIGNAL USER VOLUME WORKDIR AS"
+        )
+        return " ".join((base, instructions, instructions.lower()))
 
 
 class RustLexer(QsciLexerCPP):
@@ -302,7 +317,9 @@ class CodeEditor(QsciScintilla):
         font = QFont(font_family, font_size)
 
         lexer = None
-        if ext == ".py":
+        if file_kind(basename) == "dockerfile":
+            lexer = DockerfileLexer(self)
+        elif ext == ".py":
             lexer = QsciLexerPython(self)
         elif ext == ".rs":
             lexer = RustLexer(self)
@@ -314,7 +331,9 @@ class CodeEditor(QsciScintilla):
             lexer = QsciLexerJSON(self)
         elif ext in (".yaml", ".yml"):
             lexer = QsciLexerYAML(self)
-        elif ext in (".sh", ".bash", ".zsh", ".env") or basename in ("dockerfile", "entrypoint.sh"):
+        elif file_kind(basename) == "ignore":
+            lexer = QsciLexerProperties(self)
+        elif ext in (".sh", ".bash", ".zsh", ".env"):
             lexer = QsciLexerBash(self)
         elif ext in (".md", ".markdown"):
             lexer = QsciLexerMarkdown(self)

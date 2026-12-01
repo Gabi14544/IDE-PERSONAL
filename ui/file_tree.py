@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
     QApplication,
 )
 from PyQt6.QtGui import QFileSystemModel
-from PyQt6.QtCore import Qt, QSortFilterProxyModel, pyqtSignal, QModelIndex
+from PyQt6.QtCore import Qt, QDir, QSortFilterProxyModel, pyqtSignal, QModelIndex
 
 from core.config import IGNORED_DIRS, IGNORED_EXTENSIONS, THEME
 
@@ -68,6 +68,7 @@ class FileTreePanel(QWidget):
         # File system model + Proxy filter
         self.fs_model = QFileSystemModel(self)
         self.fs_model.setOption(QFileSystemModel.Option.DontUseCustomDirectoryIcons, True)
+        self.fs_model.setFilter(self.fs_model.filter() | QDir.Filter.Hidden)
         self.fs_model.setReadOnly(False)
 
         self.proxy_model = IgnoreFilterProxyModel(self)

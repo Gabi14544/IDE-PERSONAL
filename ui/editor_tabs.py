@@ -161,7 +161,9 @@ class EditorTabs(QTabWidget):
         """Saves all modified open files."""
         for filepath, modified in list(self._modified_states.items()):
             if modified:
-                self.save_file(filepath)
+                if not self.save_file(filepath):
+                    return False
+        return True
 
     def format_file(self, filepath: str = None):
         """Asynchronously formats the file using Ruff (Python) or rustfmt (Rust)."""

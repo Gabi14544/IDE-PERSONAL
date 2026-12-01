@@ -4,11 +4,22 @@ IDE nativo para Python y Rust en Linux. La interfaz usa PyQt6 y QScintilla; la t
 
 ## Interfaz y ejecución
 
-- Tema **Graphite** con superficies neutras, acento azul, paneles ajustables y una pantalla inicial limpia. Los temas anteriores siguen disponibles en **Ajustes**, junto con la fuente y su tamaño.
+- Tema **Órbita** con superficies oscuras, acento violeta de alto contraste, paneles ajustables y una pantalla inicial limpia. Los temas anteriores siguen disponibles en **Ajustes**, junto con la fuente y su tamaño.
 - Un único botón **Ejecutar** guarda el archivo activo y lo abre en una pestaña de ejecución independiente. Las terminales de trabajo conservan sus comandos y su directorio.
 - Python usa el intérprete de la `.venv` más cercana al archivo y salida sin búfer. También se pueden ejecutar scripts Bash, proyectos Cargo y archivos Rust sueltos. Rust requiere `cargo`/`rustc`; las compilaciones Cargo se limitan a un trabajo.
 - La pestaña de ejecución muestra el código de salida y se reutiliza en la siguiente ejecución. Si ya hay un programa activo, primero hay que detenerlo.
 - El cierre del IDE permite guardar, descartar o cancelar cuando quedan cambios pendientes.
+
+## Docker
+
+Desde **Docker → Crear o abrir archivo** podés preparar un `Dockerfile`, un `.dockerignore` y un `compose.yaml` en la raíz del proyecto. Si el archivo existe, se abre para editarlo. La plantilla ejecuta un saludo para comprobar la instalación. Adaptá su comando a tu aplicación.
+
+- Con un Dockerfile abierto, **F5** guarda los cambios, construye la imagen y ejecuta su comando en un contenedor interactivo. Al salir se elimina el contenedor. Para crear solo la imagen, usá **Docker → Construir imagen**.
+- El contexto de construcción es la carpeta del proyecto, incluso para un `Dockerfile.dev` en una subcarpeta. Para archivos externos se usa su propia carpeta. Docker aplica las exclusiones de `.dockerignore` durante la construcción.
+- Con un archivo Compose abierto, **F5** ejecuta `docker compose -f ARCHIVO up --build` y muestra los logs en la terminal. Configurá puertos, volúmenes y variables en el YAML. **Shift+F5** interrumpe la ejecución. **Docker → Bajar Compose** elimina los contenedores y la red del proyecto Compose.
+- Las acciones del menú usan el archivo activo del tipo correspondiente y, en su defecto, buscan un archivo estándar en la raíz del proyecto.
+
+Necesitás el cliente Docker y acceso a un Docker Engine en ejecución. Para proyectos Compose también necesitás el complemento Docker Compose v2.
 
 ## Terminal y rendimiento
 

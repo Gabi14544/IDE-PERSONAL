@@ -10,6 +10,7 @@ from PyQt6.QtCore import QSettings
 
 APP_NAME = "PyMint IDE"
 APP_ORG = "PyMint"
+DEFAULT_THEME_NAME = "Órbita"
 APP_VERSION = "0.1.0"
 
 # Files and directories ignored by file tree, search, and indexing
@@ -86,7 +87,7 @@ class SettingsManager:
         self._settings = QSettings(APP_ORG, "PyMintIDE")
 
     def get_theme(self) -> str:
-        return str(self._settings.value("theme", "Graphite"))
+        return str(self._settings.value("theme", DEFAULT_THEME_NAME))
 
     def set_theme(self, theme_name: str):
         self._settings.setValue("theme", theme_name)
