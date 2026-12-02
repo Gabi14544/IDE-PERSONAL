@@ -5,14 +5,14 @@ saving, and lint/formatting integration with dynamic theme switching.
 """
 
 from pathlib import Path
-from core.docker import has_docker_icon
+from ui.workspace_icons import file_icon
 import os
 from PyQt6.QtWidgets import (
     QTabWidget,
     QMessageBox,
 )
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtGui import QFont
 
 from ui.code_editor import CodeEditor
 from core.linter_runner import LinterRunner
@@ -36,6 +36,7 @@ class EditorTabs(QTabWidget):
         self.setTabsClosable(True)
         self.setMovable(True)
         self.setDocumentMode(True)
+        self.tabBar().setDrawBase(False)
 
         self._modified_states = {}  # filepath -> bool
         self._editors = {}          # filepath -> CodeEditor
@@ -79,6 +80,7 @@ class EditorTabs(QTabWidget):
         self._apply_tab_style()
         for editor in self._editors.values():
             editor.apply_theme(theme_dict, font)
+            self.setTabIcon(self.indexOf(editor), file_icon(Path(editor.filepath), theme_dict["text"]))
 
     def open_file(self, filepath: str) -> CodeEditor:
         """Opens a file in a new tab or switches to it if already open."""
@@ -117,8 +119,7 @@ class EditorTabs(QTabWidget):
 
         tab_title = os.path.basename(filepath)
         index = self.addTab(editor, tab_title)
-        if has_docker_icon(Path(filepath)):
-            self.setTabIcon(index, QIcon(str(Path(__file__).resolve().parents[1] / "assets/docker.svg")))
+        self.setTabIcon(index, file_icon(Path(filepath), self.theme["text"]))
         self.setTabToolTip(index, filepath)
         self._editors[filepath] = editor
         self._modified_states[filepath] = False

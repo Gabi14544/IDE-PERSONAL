@@ -50,13 +50,13 @@ class GitPanel(QWidget):
         header_branches = QHBoxLayout()
         header_branches.setSpacing(6)
 
-        self.lbl_branches = QLabel("RAMAS (BRANCHES)")
+        self.lbl_branches = QLabel("Ramas")
         self.lbl_branches.setStyleSheet("font-weight: bold; font-size: 11px; letter-spacing: 0.5px;")
         header_branches.addWidget(self.lbl_branches)
 
         header_branches.addStretch()
 
-        self.btn_refresh = QPushButton("🔄 Actualizar")
+        self.btn_refresh = QPushButton("Actualizar")
         self.btn_refresh.setToolTip("Refrescar ramas y commits")
         self.btn_refresh.setFixedHeight(24)
         self.btn_refresh.clicked.connect(self.refresh_all)
@@ -71,7 +71,7 @@ class GitPanel(QWidget):
         # -------------------------------------------------------------
         # SECCIÓN 2: ÚLTIMOS COMMITS (RECENT COMMITS)
         # -------------------------------------------------------------
-        self.lbl_commits = QLabel("ÚLTIMOS COMMITS")
+        self.lbl_commits = QLabel("Últimos commits")
         self.lbl_commits.setStyleSheet("font-weight: bold; font-size: 11px; letter-spacing: 0.5px;")
         layout.addWidget(self.lbl_commits)
 

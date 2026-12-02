@@ -5,7 +5,7 @@ to strictly ignore heavy folders (.venv, __pycache__, node_modules, etc.)
 """
 
 from pathlib import Path
-from core.docker import has_docker_icon
+from ui.workspace_icons import file_icon
 
 import os
 import shutil
@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QApplication,
 )
-from PyQt6.QtGui import QFileSystemModel, QIcon
+from PyQt6.QtGui import QFileSystemModel
 from PyQt6.QtCore import Qt, QDir, QSortFilterProxyModel, pyqtSignal, QModelIndex
 
 from core.config import IGNORED_DIRS, IGNORED_EXTENSIONS, THEME
@@ -30,14 +30,13 @@ class IgnoreFilterProxyModel(QSortFilterProxyModel):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.docker_icon = QIcon(str(Path(__file__).resolve().parents[1] / "assets/docker.svg"))
+        self.icon_color = "#89968b"
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if role == Qt.ItemDataRole.DecorationRole and index.column() == 0:
             model = self.sourceModel()
             source = self.mapToSource(index)
-            if not model.isDir(source) and has_docker_icon(Path(model.filePath(source))):
-                return self.docker_icon
+            return file_icon(Path(model.filePath(source)), self.icon_color, model.isDir(source))
         return super().data(index, role)
 
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
@@ -109,10 +108,11 @@ class FileTreePanel(QWidget):
 
     def _apply_style(self, theme_dict: dict = None):
         th = theme_dict or THEME
-        bg = th.get("card_bg", th.get("mantle", "#1E1F22"))
+        self.proxy_model.icon_color = th["text"]
+        self.tree_view.viewport().update()
         text = th.get("text", "#E4E4E7")
         surface = th.get("surface", th.get("surface0", "#2B2D30"))
-        surface_hover = th.get("surface_hover", th.get("surface1", "#36383E"))
+        selection = th.get("editor_selection", surface)
         accent = th.get("accent", th.get("blue", "#3B82F6"))
 
         self.setStyleSheet(f"""
@@ -124,17 +124,17 @@ class FileTreePanel(QWidget):
                 background-color: transparent;
                 color: {text};
                 border: none;
-                font-size: 12px;
+                font-size: 14px;
             }}
             QTreeView::item {{
-                padding: 3px 4px;
+                padding: 5px 5px;
                 border-radius: 4px;
             }}
             QTreeView::item:hover {{
                 background-color: {surface};
             }}
             QTreeView::item:selected {{
-                background-color: {surface_hover};
+                background-color: {selection};
                 color: {accent};
                 font-weight: bold;
             }}
@@ -181,23 +181,6 @@ class FileTreePanel(QWidget):
         target_dir = target_path if os.path.isdir(target_path) else os.path.dirname(target_path)
 
         menu = QMenu(self)
-        menu.setStyleSheet(f"""
-            QMenu {{
-                background-color: {THEME['surface0']};
-                color: {THEME['text']};
-                border: 1px solid {THEME['surface1']};
-                padding: 4px;
-            }}
-            QMenu::item {{
-                padding: 5px 20px 5px 20px;
-                border-radius: 3px;
-            }}
-            QMenu::item:selected {{
-                background-color: {THEME['surface2']};
-                color: {THEME['blue']};
-            }}
-        """)
-
         act_new_file = menu.addAction("New File...")
         act_new_folder = menu.addAction("New Folder...")
         menu.addSeparator()
@@ -222,8 +205,12 @@ class FileTreePanel(QWidget):
         elif action == act_open_term:
             self.folder_opened_in_terminal.emit(target_dir)
 
+    def create_file(self):
+        path = self._get_selected_path()
+        self._action_new_file(path if os.path.isdir(path) else os.path.dirname(path))
+
     def _action_new_file(self, target_dir: str):
-        name, ok = QInputDialog.getText(self, "New File", "Enter file name:")
+        name, ok = QInputDialog.getText(self, "Crear archivo", "Nombre del archivo")
         if ok and name.strip():
             filepath = os.path.join(target_dir, name.strip())
             try:

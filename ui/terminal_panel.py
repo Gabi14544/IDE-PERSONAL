@@ -209,6 +209,14 @@ class TerminalHighlighter(QSyntaxHighlighter):
         "brightwhite": "#ffffff",
     }
 
+    LIGHT_COLORS = {
+        "black": "#262824", "red": "#a03636", "green": "#376832", "brown": "#795319",
+        "blue": "#345b98", "magenta": "#814088", "cyan": "#246c70", "white": "#757770",
+        "brightblack": "#646861", "brightred": "#b33943", "brightgreen": "#387b30",
+        "brightbrown": "#865310", "brightblue": "#345fac", "brightmagenta": "#894699",
+        "brightcyan": "#197477", "brightwhite": "#ffffff",
+    }
+
     def __init__(self, terminal):
         super().__init__(terminal.document())
         self.terminal = terminal
@@ -217,7 +225,8 @@ class TerminalHighlighter(QSyntaxHighlighter):
     def color(self, value, fallback):
         if value == "default":
             return QColor(fallback)
-        return QColor(self.COLORS.get(value, f"#{value}"))
+        palette = self.LIGHT_COLORS if self.terminal.theme["name"] == "Porcelana claro" else self.COLORS
+        return QColor(palette.get(value, f"#{value}"))
 
     def highlightBlock(self, text):
         index = self.currentBlock().blockNumber()
@@ -728,7 +737,7 @@ class TerminalPanel(QWidget):
         header.setObjectName("islandHeader")
         bar = QHBoxLayout(header)
         bar.setContentsMargins(12, 3, 8, 3)
-        title = QLabel("TERMINAL")
+        title = QLabel("❯_   Terminal")
         title.setObjectName("islandHeaderTitle")
         bar.addWidget(title)
         self.lbl_run_status = QLabel("")
@@ -753,6 +762,7 @@ class TerminalPanel(QWidget):
         layout.addWidget(header)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().setDrawBase(False)
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self.close_tab)

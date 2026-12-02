@@ -4,6 +4,7 @@ PyMint IDE - Compact native workspace for small Linux laptops.
 
 import os
 import shutil
+from functools import lru_cache
 from itertools import islice
 from pathlib import Path
 
@@ -20,16 +21,16 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QComboBox,
     QFileDialog,
-    QMenu,
+    QMenu, QMenuBar, QGraphicsDropShadowEffect,
     QScrollArea,
     QFrame,
     QStackedWidget,
     QApplication,
     QSizePolicy,
-    QDialog, QFormLayout, QDialogButtonBox, QStyle,
+    QDialog, QFormLayout, QDialogButtonBox,
 )
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QKeySequence, QFont, QFontDatabase
+from PyQt6.QtGui import QColor, QIcon, QAction, QKeySequence, QFont, QFontDatabase
 
 from core.config import APP_NAME, settings
 from core.lsp_worker import LSPWorker
@@ -43,7 +44,16 @@ from core.docker_authoring import project_files
 from ui.editor_tabs import EditorTabs
 from ui.terminal_panel import TerminalPanel
 from ui.git_panel import GitPanel
+from ui.workspace_icons import icon
+from ui.workspace_card import WorkspaceCard
 from ui.themes import get_theme, get_theme_names, generate_qss
+
+
+@lru_cache(maxsize=1)
+def load_workspace_fonts():
+    directory = Path(__file__).resolve().parents[1] / "assets/fonts"
+    for filename in ("Inter.ttf", "IBMPlexMono-Regular.ttf"):
+        QFontDatabase.addApplicationFont(str(directory / filename))
 
 
 class MainWindow(QMainWindow):
@@ -51,6 +61,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self, project_dir: str = ""):
         super().__init__()
+        load_workspace_fonts()
         self.project_dir = project_dir or settings.get_last_directory()
         if not os.path.isdir(self.project_dir):
             self.project_dir = os.getcwd()
@@ -112,7 +123,8 @@ class MainWindow(QMainWindow):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
+        scroll.setObjectName("gitScroll")
+        widget.setObjectName("gitPanel")
         scroll.setWidget(widget)
         return scroll
 
@@ -121,85 +133,79 @@ class MainWindow(QMainWindow):
         central.setObjectName("centralCanvas")
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
+        root.setContentsMargins(10, 8, 10, 2)
+        root.setSpacing(4)
 
-        self.top_bar = QFrame()
-        self.top_bar.setObjectName("topBarCard")
+        self.top_bar = WorkspaceCard()
         bar = QHBoxLayout(self.top_bar)
-        bar.setContentsMargins(14, 6, 10, 6)
-        bar.setSpacing(12)
+        bar.setContentsMargins(18, 12, 16, 17)
+        bar.setSpacing(8)
+        logo = QLabel()
+        leaves = Path(__file__).resolve().parents[1] / "assets/pymint-leaves.svg"
+        logo.setPixmap(QIcon(str(leaves)).pixmap(28, 25))
+        bar.addWidget(logo)
         brand = QLabel("PyMint")
         brand.setObjectName("brandLabel")
         bar.addWidget(brand)
-        self.lbl_project_badge = QLabel(os.path.basename(self.project_dir))
-        self.lbl_project_badge.setObjectName("mutedLabel")
-        self.lbl_project_badge.setMinimumWidth(0)
-        self.lbl_project_badge.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        bar.addWidget(self.lbl_project_badge, 1)
+        self.navigation = QMenuBar(self.top_bar)
+        self.navigation.setNativeMenuBar(False)
+        bar.addWidget(self.navigation)
+        bar.addStretch()
+        self.project_picker = QPushButton()
+        self.project_picker.setObjectName("projectPicker")
+        self.project_picker.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.project_picker.setMaximumWidth(145)
+        self.project_picker.clicked.connect(self._action_open_folder)
+        self._update_project_picker()
+        bar.addWidget(self.project_picker, 1)
         self.btn_run_active = QPushButton("▶  Ejecutar")
         self.btn_run_active.setObjectName("btnRunActive")
         self.btn_run_active.setToolTip("Guardar y ejecutar archivo activo (F5 / Ctrl+R)")
         self.btn_run_active.setEnabled(False)
         self.btn_run_active.clicked.connect(self.run_active_file)
         bar.addWidget(self.btn_run_active)
-        preferences = QPushButton("Ajustes")
-        preferences.setToolTip("Tema y tipografía")
-        preferences.clicked.connect(self._show_preferences)
-        bar.addWidget(preferences)
-        root.addWidget(self.top_bar)
-
-        body = QHBoxLayout()
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(0)
-        self.activity_bar = QFrame()
-        self.activity_bar.setObjectName("activityBar")
-        self.activity_bar.setFixedWidth(44)
-        activities = QVBoxLayout(self.activity_bar)
-        activities.setContentsMargins(3, 8, 3, 8)
-        activities.setSpacing(6)
-        self.btn_act_files = QPushButton("≡")
-        self.btn_act_git = QPushButton("⑂")
-        for button, title, key in ((self.btn_act_files, "Archivos (Ctrl+B)", "files"),
-                                    (self.btn_act_git, "Control de versiones", "git")):
-            button.setObjectName("activityBtn")
-            button.setToolTip(title)
+        self.terminal_toggle = QPushButton()
+        self.sidebar_toggle = QPushButton()
+        for button, title, callback in (
+            (self.terminal_toggle, "Mostrar u ocultar terminal (Ctrl+J)", self._toggle_terminal),
+            (self.sidebar_toggle, "Mostrar u ocultar panel lateral (Ctrl+B)", self._toggle_sidebar),
+        ):
+            button.setObjectName("panelToggle")
             button.setAccessibleName(title)
-            button.setFixedSize(36, 36)
-            button.setProperty("active", "true" if key == "files" else "false")
-            button.clicked.connect(lambda checked=False, name=key: self._select_activity(name))
-            activities.addWidget(button)
-        activities.addStretch()
-        terminal_toggle = QPushButton(">_")
-        terminal_toggle.setObjectName("activityBtn")
-        terminal_toggle.setToolTip("Terminal (Ctrl+J)")
-        terminal_toggle.clicked.connect(self._toggle_terminal)
-        activities.addWidget(terminal_toggle)
-        open_folder = QPushButton()
-        open_folder.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
-        open_folder.setObjectName("activityBtn")
-        open_folder.setToolTip("Abrir carpeta (Ctrl+O)")
-        open_folder.clicked.connect(self._action_open_folder)
-        activities.addWidget(open_folder)
-        body.addWidget(self.activity_bar)
+            button.setToolTip(title)
+            button.clicked.connect(callback)
+            bar.addWidget(button)
+        for button in (self.project_picker, self.btn_run_active, self.terminal_toggle, self.sidebar_toggle):
+            shadow = QGraphicsDropShadowEffect(button)
+            shadow.setBlurRadius(6)
+            shadow.setOffset(0, 2)
+            shadow.setColor(QColor(0, 0, 0, 55))
+            button.setGraphicsEffect(shadow)
+        root.addWidget(self.top_bar)
 
         self.h_splitter = QSplitter(Qt.Orientation.Horizontal)
         self.h_splitter.setHandleWidth(3)
         self.h_splitter.setChildrenCollapsible(False)
-        self.lateral_island = QFrame()
+        self.lateral_island = WorkspaceCard()
         self.lateral_island.setObjectName("lateralIsland")
         self.lateral_island.setMinimumWidth(150)
         lateral = QVBoxLayout(self.lateral_island)
-        lateral.setContentsMargins(0, 0, 0, 0)
+        lateral.setContentsMargins(13, 8, 13, 14)
         lateral.setSpacing(0)
         self.lateral_header = QWidget()
         self.lateral_header.setObjectName("islandHeader")
         heading = QHBoxLayout(self.lateral_header)
         heading.setContentsMargins(12, 6, 8, 6)
-        self.lbl_lateral_title = QLabel("ARCHIVOS")
+        self.lbl_lateral_title = QLabel("Explorador")
         self.lbl_lateral_title.setObjectName("islandHeaderTitle")
         heading.addWidget(self.lbl_lateral_title)
         heading.addStretch()
+        self.new_file_button = QPushButton("+")
+        self.new_file_button.setObjectName("islandHeaderBtn")
+        self.new_file_button.setFixedSize(24, 24)
+        self.new_file_button.setToolTip("Crear archivo en la carpeta seleccionada")
+        self.new_file_button.clicked.connect(lambda: self.file_tree.create_file())
+        heading.addWidget(self.new_file_button)
         collapse = QPushButton("−")
         collapse.setObjectName("islandHeaderBtn")
         collapse.setFixedSize(22, 22)
@@ -218,10 +224,10 @@ class MainWindow(QMainWindow):
         self.v_splitter = QSplitter(Qt.Orientation.Vertical)
         self.v_splitter.setHandleWidth(3)
         self.v_splitter.setChildrenCollapsible(False)
-        self.editor_island = QFrame()
+        self.editor_island = WorkspaceCard()
         self.editor_island.setObjectName("editorIsland")
         editors = QVBoxLayout(self.editor_island)
-        editors.setContentsMargins(0, 0, 0, 0)
+        editors.setContentsMargins(13, 8, 13, 14)
         self.editor_stack = QStackedWidget()
         welcome = QWidget()
         welcome.setObjectName("welcomePage")
@@ -246,10 +252,10 @@ class MainWindow(QMainWindow):
         editors.addWidget(self.editor_stack)
         self.v_splitter.addWidget(self.editor_island)
 
-        self.terminal_island = QFrame()
+        self.terminal_island = WorkspaceCard()
         self.terminal_island.setObjectName("terminalIsland")
         terminal_layout = QVBoxLayout(self.terminal_island)
-        terminal_layout.setContentsMargins(0, 0, 0, 0)
+        terminal_layout.setContentsMargins(13, 8, 13, 14)
         self.terminal_panel = TerminalPanel(self.project_dir, self.current_theme, self)
         self.terminal_panel.collapse_requested.connect(self._toggle_terminal)
         terminal_layout.addWidget(self.terminal_panel)
@@ -258,11 +264,10 @@ class MainWindow(QMainWindow):
         self.v_splitter.setStretchFactor(1, 0)
         self.v_splitter.setSizes([480, 180])
         self.h_splitter.addWidget(self.v_splitter)
-        self.h_splitter.setStretchFactor(0, 0)
+        self.h_splitter.setStretchFactor(0, 1)
         self.h_splitter.setStretchFactor(1, 1)
-        self.h_splitter.setSizes([210, 900])
-        body.addWidget(self.h_splitter)
-        root.addLayout(body, 1)
+        self.h_splitter.setSizes([290, 820])
+        root.addWidget(self.h_splitter, 1)
 
     def _show_preferences(self):
         dialog = QDialog(self)
@@ -295,7 +300,7 @@ class MainWindow(QMainWindow):
         families = QFontDatabase.families()
         mono_fonts = [f for f in families if QFontDatabase.isFixedPitch(f)]
 
-        popular = ["JetBrains Mono", "Fira Code", "Ubuntu Mono", "DejaVu Sans Mono", "Monospace"]
+        popular = ["IBM Plex Mono", "JetBrains Mono", "Fira Code", "Ubuntu Mono", "DejaVu Sans Mono", "Monospace"]
         added = set()
 
         for p in popular:
@@ -312,17 +317,19 @@ class MainWindow(QMainWindow):
             self.combo_font.addItem("Monospace")
 
     def _init_menu(self):
-        menubar = self.menuBar()
+        menubar = self.navigation
 
         # File Menu
-        menu_file = menubar.addMenu("&Archivo")
+        menu_file = menubar.addMenu("&Archivos")
+        menu_file.addAction("Explorador del proyecto", lambda: self._select_activity("files"))
+        menubar.addAction("&Git", lambda: self._select_activity("git"))
 
         act_open_folder = QAction("Abrir &carpeta…", self)
         act_open_folder.setShortcut(QKeySequence("Ctrl+O"))
         act_open_folder.triggered.connect(self._action_open_folder)
         menu_file.addAction(act_open_folder)
 
-        act_open_file = QAction("Open &Archivo...", self)
+        act_open_file = QAction("Abrir &archivo…", self)
         act_open_file.triggered.connect(self._action_open_file)
         menu_file.addAction(act_open_file)
 
@@ -346,7 +353,7 @@ class MainWindow(QMainWindow):
         menu_file.addAction(act_exit)
 
         # Edit Menu
-        menu_edit = menubar.addMenu("&Editar")
+        menu_edit = menu_file.addMenu("&Editar")
 
         act_format = QAction("Formatear código (Ruff)", self)
         act_format.setShortcut(QKeySequence("Ctrl+Shift+F"))
@@ -354,7 +361,7 @@ class MainWindow(QMainWindow):
         menu_edit.addAction(act_format)
 
         # View Menu
-        menu_view = menubar.addMenu("&Ver")
+        menu_view = menu_file.addMenu("&Ver")
 
         act_toggle_sidebar = QAction("Mostrar panel lateral", self)
         act_toggle_sidebar.setShortcut(QKeySequence("Ctrl+B"))
@@ -379,7 +386,7 @@ class MainWindow(QMainWindow):
         menu_view.addAction(act_toggle_fullscreen)
 
         # Run Menu
-        menu_run = menubar.addMenu("&Ejecutar")
+        menu_run = menu_file.addMenu("&Ejecutar")
 
         act_run = QAction("Ejecutar archivo activo", self)
         act_run.setShortcuts([QKeySequence("F5"), QKeySequence("Ctrl+R")])
@@ -405,6 +412,7 @@ class MainWindow(QMainWindow):
         menu_run.addSeparator()
 
         docker = menubar.addMenu("&Docker")
+        menubar.addAction("A&justes", self._show_preferences)
         for label, operation in (("Construir imagen", "build"),
                                  ("Construir y ejecutar contenedor", "run"),
                                  ("Iniciar Compose", "up"), ("Bajar Compose", "down")):
@@ -564,51 +572,16 @@ class MainWindow(QMainWindow):
         self.service_guard.service_status_changed.connect(self._on_service_status_changed)
 
     def _select_activity(self, tab_name: str):
-        """Switches lateral island page or toggles it closed if already active."""
-        if tab_name == "files":
-            if self.lateral_island.isVisible() and self.lateral_stack.currentIndex() == 0:
-                self.lateral_island.setVisible(False)
-                self.btn_act_files.setProperty("active", "false")
-            else:
-                self.lateral_island.setVisible(True)
-                self.lateral_stack.setCurrentIndex(0)
-                self.lbl_lateral_title.setText("ARCHIVOS")
-                self.btn_act_files.setProperty("active", "true")
-                self.btn_act_git.setProperty("active", "false")
-        elif tab_name == "git":
-            if self.lateral_island.isVisible() and self.lateral_stack.currentIndex() == 1:
-                self.lateral_island.setVisible(False)
-                self.btn_act_git.setProperty("active", "false")
-            else:
-                self.lateral_island.setVisible(True)
-                self.lateral_stack.setCurrentIndex(1)
-                self.lbl_lateral_title.setText("CONTROL DE VERSIONES")
-                self.btn_act_git.setProperty("active", "true")
-                self.btn_act_files.setProperty("active", "false")
-                self.git_panel.refresh_all()
-
-        # Force style refresh for active property
-        self.btn_act_files.style().unpolish(self.btn_act_files)
-        self.btn_act_files.style().polish(self.btn_act_files)
-        self.btn_act_git.style().unpolish(self.btn_act_git)
-        self.btn_act_git.style().polish(self.btn_act_git)
+        index = 0 if tab_name == "files" else 1
+        self.lateral_stack.setCurrentIndex(index)
+        self.lateral_island.show()
+        self.lbl_lateral_title.setText("Explorador" if index == 0 else "Control de versiones")
+        self.new_file_button.setVisible(index == 0)
+        if index == 1:
+            self.git_panel.refresh_all()
 
     def _toggle_sidebar(self):
-        is_vis = not self.lateral_island.isVisible()
-        self.lateral_island.setVisible(is_vis)
-        if not is_vis:
-            self.btn_act_files.setProperty("active", "false")
-            self.btn_act_git.setProperty("active", "false")
-        else:
-            if self.lateral_stack.currentIndex() == 0:
-                self.btn_act_files.setProperty("active", "true")
-            else:
-                self.btn_act_git.setProperty("active", "true")
-
-        self.btn_act_files.style().unpolish(self.btn_act_files)
-        self.btn_act_files.style().polish(self.btn_act_files)
-        self.btn_act_git.style().unpolish(self.btn_act_git)
-        self.btn_act_git.style().polish(self.btn_act_git)
+        self.lateral_island.setVisible(not self.lateral_island.isVisible())
 
     def _toggle_terminal(self):
         self.terminal_island.setVisible(not self.terminal_island.isVisible())
@@ -704,6 +677,14 @@ class MainWindow(QMainWindow):
         self.current_theme = get_theme(theme_name)
         settings.set_theme(theme_name)
 
+        theme = self.current_theme
+        self.project_picker.setIcon(icon("folder", theme["text"]))
+        self.terminal_toggle.setIcon(icon("terminal", theme["text"]))
+        self.sidebar_toggle.setIcon(icon("sidebar", theme["text"]))
+        for card, surface in ((self.top_bar, "header_bg"), (self.lateral_island, "card_bg"),
+                              (self.editor_island, "editor_bg"), (self.terminal_island, "terminal_bg")):
+            card.set_surface(theme[surface], theme["card_border"], theme["is_dark"])
+
         # Update QSS
         qss = generate_qss(self.current_theme)
         self.setStyleSheet(qss)
@@ -742,6 +723,10 @@ class MainWindow(QMainWindow):
             self.editor_tabs.apply_theme(self.current_theme, font)
             self.terminal_panel.apply_theme(self.current_theme, font)
 
+    def _update_project_picker(self):
+        self.project_picker.setText((os.path.basename(self.project_dir) or self.project_dir) + "  ⌄")
+        self.project_picker.setToolTip(f"Abrir carpeta (Ctrl+O) · {self.project_dir}")
+
     def _action_open_folder(self):
         folder = QFileDialog.getExistingDirectory(self, "Open Project Directory", self.project_dir)
         if folder:
@@ -759,7 +744,7 @@ class MainWindow(QMainWindow):
         settings.set_last_directory(folder_path)
         folder_name = os.path.basename(folder_path) or folder_path
         self.setWindowTitle(f"{APP_NAME} - {folder_name}")
-        self.lbl_project_badge.setText(folder_name)
+        self._update_project_picker()
 
         self.file_tree.set_root_path(folder_path)
         self.uv_manager.set_project_dir(folder_path)

@@ -151,6 +151,8 @@ class CodeEditor(QsciScintilla):
         self._debounce_timer.timeout.connect(self._trigger_completion)
 
         self.setFrameStyle(0)
+        self.setScrollWidth(1)
+        self.setScrollWidthTracking(True)
         self._init_editor_settings()
         self._init_margins()
         self._init_lexer()
@@ -203,49 +205,13 @@ class CodeEditor(QsciScintilla):
 
     def _apply_autocomplete_style(self):
         """Applies explicit high-contrast QSS to QScintilla completion popup QListView."""
-        is_dark = self.theme.get("is_dark", True)
-        if is_dark:
-            qss = """
-                QListView {
-                    background-color: #1E1F22;
-                    color: #E4E4E7;
-                    border: 1px solid #3B82F6;
-                    border-radius: 6px;
-                    padding: 4px;
-                    outline: none;
-                }
-                QListView::item {
-                    color: #E4E4E7;
-                    padding: 3px 8px;
-                    border-radius: 4px;
-                }
-                QListView::item:selected {
-                    background-color: #2563EB;
-                    color: #FFFFFF;
-                    font-weight: bold;
-                }
-            """
-        else:
-            qss = """
-                QListView {
-                    background-color: #FFFFFF;
-                    color: #1E293B;
-                    border: 1px solid #CBD5E1;
-                    border-radius: 6px;
-                    padding: 4px;
-                    outline: none;
-                }
-                QListView::item {
-                    color: #1E293B;
-                    padding: 3px 8px;
-                    border-radius: 4px;
-                }
-                QListView::item:selected {
-                    background-color: #2563EB;
-                    color: #FFFFFF;
-                    font-weight: bold;
-                }
-            """
+        t = self.theme
+        qss = f"""
+            QListView {{ background: {t['card_bg']}; color: {t['text']};
+                border: 1px solid {t['card_border']}; border-radius: 6px; padding: 4px; outline: none; }}
+            QListView::item {{ padding: 3px 8px; border-radius: 4px; }}
+            QListView::item:selected {{ background: {t['editor_selection']}; color: {t['text']}; }}
+        """
         self.setStyleSheet(qss)
         for lv in self.findChildren(QListView):
             lv.setStyleSheet(qss)

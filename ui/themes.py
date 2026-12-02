@@ -213,9 +213,9 @@ THEMES["Graphite"] = {
     "syntax_keyword": "#c3a6ff", "syntax_string": "#a2c98d", "syntax_comment": "#7b8797",
     "syntax_func": "#82aaff", "syntax_number": "#e5bc8a",
 }
-THEMES[DEFAULT_THEME_NAME] = {
+THEMES["Órbita"] = {
     **THEMES["Graphite"],
-    "name": DEFAULT_THEME_NAME,
+    "name": "Órbita",
     "canvas_bg": "#0e0e12", "header_bg": "#141418", "card_bg": "#19191f",
     "surface": "#25242e", "surface_hover": "#34323f", "card_border": "#323139",
     "text": "#f2f1f5", "text_muted": "#acaab7", "input_bg": "#101014",
@@ -228,8 +228,36 @@ THEMES[DEFAULT_THEME_NAME] = {
 }
 
 
+THEMES[DEFAULT_THEME_NAME] = {
+    **THEMES["Órbita"], "name": DEFAULT_THEME_NAME,
+    "canvas_bg": "#0e100f", "card_bg": "#191c19", "header_bg": "#191c19",
+    "card_border": "#3c423c", "text": "#eef1ec", "text_muted": "#b2b9af",
+    "accent": "#a1d58c", "accent_hover": "#bbdfa9", "run_bg": "#30662c",
+    "run_hover": "#397d32", "surface": "#242823", "surface_hover": "#30382e",
+    "input_bg": "#171a17", "editor_bg": "#191c19", "editor_fg": "#eef1ec",
+    "editor_line_num_bg": "#191c19", "editor_line_num_fg": "#939c92",
+    "editor_current_line": "#20251f", "editor_selection": "#32492e",
+    "editor_caret": "#d5efc7", "syntax_keyword": "#d6a2ec", "syntax_string": "#a8d594",
+    "syntax_func": "#a6d596", "syntax_identifier": "#eef1ec", "terminal_bg": "#191c19",
+    "terminal_fg": "#eef1ec", "green": "#a6d596",
+}
+THEMES["Porcelana claro"] = {
+    **THEMES["JetBrains Air Light"], "name": "Porcelana claro",
+    "canvas_bg": "#efede9", "card_bg": "#fffefd", "header_bg": "#fffefd",
+    "card_border": "#d4d0cb", "text": "#20251f", "text_muted": "#5b645b",
+    "accent": "#32632e", "accent_hover": "#234e23", "run_bg": "#32682e",
+    "run_hover": "#285825", "surface": "#f7f6f3", "surface_hover": "#eeeee9",
+    "input_bg": "#faf9f6", "editor_bg": "#fffefd", "editor_fg": "#20251f",
+    "editor_line_num_bg": "#fffefd", "editor_line_num_fg": "#747a72",
+    "editor_current_line": "#f5f6f0", "editor_selection": "#dcebd4",
+    "editor_caret": "#254e26", "syntax_keyword": "#86349a", "syntax_string": "#37753b",
+    "syntax_func": "#32682e", "syntax_identifier": "#20251f", "syntax_comment": "#677066",
+    "terminal_bg": "#fffefd", "terminal_fg": "#20251f", "green": "#32682e",
+}
+
+
 def get_theme_names() -> list:
-    return [DEFAULT_THEME_NAME] + [name for name in THEMES if name != DEFAULT_THEME_NAME]
+    return [DEFAULT_THEME_NAME, "Porcelana claro"] + [name for name in THEMES if not name.startswith("Porcelana")]
 
 
 def get_theme(name: str) -> dict:
@@ -237,21 +265,17 @@ def get_theme(name: str) -> dict:
 
 
 def generate_qss(theme: dict) -> str:
-    """Compact native workspace; no effects or animated surfaces."""
+    """Shared styling for the native workspace and its controls."""
     t = theme
     close_icon = (Path(__file__).resolve().parents[1] / "assets" / "close-tab.svg").as_posix()
     return f"""
-        QWidget {{ color: {t['text']}; font-family: 'Noto Sans', 'DejaVu Sans', sans-serif; font-size: 12px; }}
+        QWidget {{ color: {t['text']}; font-family: 'Inter', 'Noto Sans', 'DejaVu Sans', sans-serif; font-size: 14px; }}
         QMainWindow, QWidget#centralCanvas {{ background: {t['canvas_bg']}; }}
         QDialog, QMenu {{ background: {t['card_bg']}; }}
-        QFrame#topBarCard {{ background: {t['header_bg']}; border-bottom: 1px solid {t['card_border']}; }}
-        QFrame#activityBar {{ background: {t['canvas_bg']}; border-right: 1px solid {t['card_border']}; }}
-        QFrame#lateralIsland {{ background: {t['header_bg']}; }}
-        QFrame#editorIsland, QWidget#welcomePage {{ background: {t['editor_bg']}; }}
-        QFrame#terminalIsland {{ background: {t['terminal_bg']}; border-top: 1px solid {t['card_border']}; }}
-        QLabel#brandLabel {{ font-size: 15px; font-weight: 600; }}
+        QWidget#welcomePage {{ background: {t['editor_bg']}; }}
+        QLabel#brandLabel {{ font-size: 22px; font-weight: 600; }}
         QLabel#mutedLabel, QLabel#islandHeaderTitle {{ color: {t['text_muted']}; }}
-        QLabel#islandHeaderTitle {{ font-size: 10px; font-weight: 600; letter-spacing: 1px; }}
+        QLabel#islandHeaderTitle {{ color: {t['text']}; font-size: 15px; font-weight: 600; }}
         QLabel#welcomeTitle {{ font-size: 28px; font-weight: 600; }}
         QLabel#welcomeHints {{ color: {t['text_muted']}; font-size: 12px; padding-top: 24px; }}
         QWidget#islandHeader {{ background: {t['header_bg']}; border-bottom: 1px solid {t['card_border']}; }}
@@ -264,12 +288,10 @@ def generate_qss(theme: dict) -> str:
         QPushButton#btnRunActive {{ background: {t['accent']}; color: {t['canvas_bg']}; font-weight: 600; padding: 5px 14px; }}
         QPushButton#btnRunActive:hover {{ background: {t['accent_hover']}; }}
         QPushButton#btnRunActive:disabled {{ background: {t['surface']}; color: {t['text_muted']}; }}
-        QPushButton#activityBtn {{ color: {t['text_muted']}; font-size: 20px; padding: 4px; border-radius: 3px; }}
-        QPushButton#activityBtn[active="true"] {{ color: {t['accent']}; background: {t['surface']}; border-left: 2px solid {t['accent']}; }}
         QPushButton#islandHeaderBtn {{ color: {t['text_muted']}; padding: 0; font-size: 14px; }}
-        QSplitter::handle {{ background: {t['card_border']}; }}
+        QSplitter::handle {{ background: transparent; }}
         QSplitter::handle:hover {{ background: {t['accent']}; }}
-        QMenuBar {{ background: {t['canvas_bg']}; padding: 2px 6px; }}
+        QMenuBar {{ background: transparent; padding: 0; }}
         QMenuBar::item {{ padding: 4px 9px; background: transparent; }}
         QMenuBar::item:selected, QMenu::item:selected {{ background: {t['surface_hover']}; }}
         QMenu {{ border: 1px solid {t['card_border']}; padding: 4px; }}
@@ -300,6 +322,18 @@ def generate_qss(theme: dict) -> str:
         QStatusBar {{ background: {t['header_bg']}; color: {t['text_muted']}; border-top: 1px solid {t['card_border']}; }}
         QStatusBar QLabel, QPushButton#ramServicesBtn {{ color: {t['text_muted']}; font-size: 11px; }}
         QStatusBar::item {{ border: none; }}
+        QPushButton#projectPicker, QPushButton#panelToggle {{
+            background: {t['surface']}; border: 1px solid {t['card_border']}; border-radius: 7px;
+        }}
+        QPushButton#projectPicker:hover, QPushButton#panelToggle:hover {{ background: {t['surface_hover']}; }}
+        QPushButton#btnRunActive {{ background: {t.get('run_bg', t['accent'])};
+            color: {'white' if 'run_bg' in t else t['canvas_bg']}; border-radius: 7px; }}
+        QPushButton#btnRunActive:hover {{ background: {t.get('run_hover', t['accent_hover'])}; }}
+        QPushButton#btnRunActive:disabled {{ background: {t['surface']}; color: {t['text_muted']}; }}
+        QTabBar::tab {{ border: 1px solid {t['card_border']}; border-radius: 7px;
+            margin: 1px 3px 4px 0; padding: 5px 10px; background: {t['surface']}; }}
+        QTabBar::tab:selected {{ background: {t['editor_selection']}; color: {t['text']}; }}
+        QScrollArea#gitScroll, QWidget#gitPanel {{ background: {t['card_bg']}; }}
         QToolTip {{ background: {t['card_bg']}; color: {t['text']}; border: 1px solid {t['card_border']}; padding: 4px; }}
     """
 

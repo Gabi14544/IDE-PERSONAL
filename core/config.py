@@ -10,7 +10,7 @@ from PyQt6.QtCore import QSettings
 
 APP_NAME = "PyMint IDE"
 APP_ORG = "PyMint"
-DEFAULT_THEME_NAME = "Órbita"
+DEFAULT_THEME_NAME = "Porcelana oscuro"
 APP_VERSION = "0.1.0"
 
 # Files and directories ignored by file tree, search, and indexing
@@ -87,10 +87,12 @@ class SettingsManager:
         self._settings = QSettings(APP_ORG, "PyMintIDE")
 
     def get_theme(self) -> str:
-        return str(self._settings.value("theme", DEFAULT_THEME_NAME))
+        previous = str(self._settings.value("theme", ""))
+        initial = "Porcelana claro" if "Light" in previous else DEFAULT_THEME_NAME
+        return str(self._settings.value("appearance/theme", initial))
 
     def set_theme(self, theme_name: str):
-        self._settings.setValue("theme", theme_name)
+        self._settings.setValue("appearance/theme", theme_name)
 
     def get_last_directory(self) -> str:
         last = self._settings.value("last_directory", "")
@@ -102,13 +104,13 @@ class SettingsManager:
         self._settings.setValue("last_directory", path)
 
     def get_font_family(self) -> str:
-        return str(self._settings.value("font_family", "Monospace"))
+        return str(self._settings.value("font_family", "IBM Plex Mono"))
 
     def set_font_family(self, family: str):
         self._settings.setValue("font_family", family)
 
     def get_font_size(self) -> int:
-        return int(self._settings.value("font_size", 11))
+        return int(self._settings.value("font_size", 13))
 
     def set_font_size(self, size: int):
         self._settings.setValue("font_size", size)

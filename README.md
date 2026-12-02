@@ -4,7 +4,7 @@ IDE nativo para Python y Rust en Linux. La interfaz usa PyQt6 y QScintilla; la t
 
 ## Interfaz y ejecución
 
-- Tema **Órbita** con superficies oscuras, acento violeta de alto contraste, paneles ajustables y una pantalla inicial limpia. Los temas anteriores siguen disponibles en **Ajustes**, junto con la fuente y su tamaño.
+- Elegí **Porcelana oscuro** o **Porcelana claro** desde **Ajustes → Tema**. Ambos presentan el explorador, el editor y la terminal en tarjetas redondeadas, con Inter para los controles e IBM Plex Mono para el código. Los temas anteriores siguen disponibles en **Ajustes**, junto con la fuente y su tamaño.
 - Un único botón **Ejecutar** guarda el archivo activo y lo abre en una pestaña de ejecución independiente. Las terminales de trabajo conservan sus comandos y su directorio.
 - Python usa el intérprete de la `.venv` más cercana al archivo y salida sin búfer. También se pueden ejecutar scripts Bash, proyectos Cargo y archivos Rust sueltos. Rust requiere `cargo`/`rustc`; las compilaciones Cargo se limitan a un trabajo.
 - La pestaña de ejecución muestra el código de salida y se reutiliza en la siguiente ejecución. Si ya hay un programa activo, primero hay que detenerlo.
@@ -18,7 +18,7 @@ En edición manual, las sugerencias aparecen al escribir o con **Ctrl+Espacio**.
 
 El asistente recorre el proyecto, omite cachés y dependencias instaladas y permite elegir un servicio si hay varios. Reconoce proyectos Python, Node.js, Rust y Go. Usa los manifiestos, archivos de bloqueo compatibles y puntos de entrada detectados para proponer el Dockerfile. Revisá la base, las dependencias de sistema y el comando de inicio en la vista previa. **Guardar y construir** guarda la receta y construye la imagen en la terminal. Si falta `.dockerignore`, crea uno con exclusiones para Git, entornos, cachés y archivos de variables.
 
-El explorador y las pestañas identifican con la ballena Docker los Dockerfiles y variantes, archivos Compose, Bake, Stack, exclusiones y configuraciones Docker reconocidas. El icono proviene de [Simple Icons](https://github.com/simple-icons/simple-icons/blob/13.0.0/icons/docker.svg). Referencias de sintaxis: [Dockerfile](https://docs.docker.com/reference/dockerfile/), [Compose](https://docs.docker.com/reference/compose-file/) y [Bake](https://docs.docker.com/build/bake/reference/).
+El explorador y las pestañas identifican con la ballena Docker los Dockerfiles y variantes, archivos Compose, Bake, Stack, exclusiones y configuraciones Docker reconocidas. Los iconos de Python y Docker provienen de [Simple Icons](https://github.com/simple-icons/simple-icons/blob/13.0.0/icons/docker.svg). Referencias de sintaxis: [Dockerfile](https://docs.docker.com/reference/dockerfile/), [Compose](https://docs.docker.com/reference/compose-file/) y [Bake](https://docs.docker.com/build/bake/reference/).
 
 - Con un Dockerfile abierto, **F5** guarda los cambios, construye la imagen y ejecuta su comando en un contenedor interactivo. Al salir se elimina el contenedor. Para crear solo la imagen, usá **Docker → Construir imagen**.
 - El contexto de construcción es la carpeta del proyecto, incluso para un `Dockerfile.dev` en una subcarpeta. Para archivos externos se usa su propia carpeta. Docker aplica las exclusiones de `.dockerignore` durante la construcción.
@@ -37,7 +37,7 @@ Una barra de cursor muestra la posición real de escritura, incluso cuando el do
 
 Los procesos reciben el tamaño real de la terminal y `Ctrl+C` interrumpe el trabajo en primer plano. Los procesos terminados se recogen para evitar shells zombis. El menú contextual y `Ctrl+Shift+C` / `Ctrl+Shift+V` permiten copiar y pegar.
 
-Jedi se carga en segundo plano al solicitar el primer autocompletado. El explorador evita iconos personalizados de carpetas y usa filas de altura uniforme. Git se consulta al abrir su panel y los servicios del sistema al abrir su menú; no se lanzan esas consultas al iniciar el IDE. La interfaz no usa animaciones ni efectos de composición.
+Jedi se carga en segundo plano al solicitar el primer autocompletado. El explorador evita iconos personalizados de carpetas y usa filas de altura uniforme. Git se consulta al abrir su panel y los servicios del sistema al abrir su menú; no se lanzan esas consultas al iniciar el IDE. Las tarjetas dibujan sus sombras sin componer el contenido del editor ni de la terminal.
 
 En una medición del entorno de desarrollo, 200 actualizaciones con historial lleno pasaron de **3,63 s a 0,37 s** frente a la implementación anterior. Es una medición del renderizado de terminal, no una promesa de aceleración de toda la aplicación ni una prueba en la notebook física. Se puede repetir con `tests/benchmark_terminal.py` usando el mismo intérprete para ambas versiones.
 
