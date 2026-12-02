@@ -42,6 +42,7 @@ from ui.file_tree import FileTreePanel
 from ui.docker_wizard import offer_dockerfile
 from core.docker_authoring import project_files
 from ui.editor_tabs import EditorTabs
+from ui.markdown_preview import MarkdownWorkspace
 from ui.terminal_panel import TerminalPanel
 from ui.git_panel import GitPanel
 from ui.workspace_icons import icon
@@ -248,7 +249,8 @@ class MainWindow(QMainWindow):
         welcome_layout.addStretch()
         self.editor_stack.addWidget(welcome)
         self.editor_tabs = EditorTabs(self.lsp_worker, self.current_theme, self)
-        self.editor_stack.addWidget(self.editor_tabs)
+        self.markdown_workspace = MarkdownWorkspace(self.editor_tabs)
+        self.editor_stack.addWidget(self.markdown_workspace)
         editors.addWidget(self.editor_stack)
         self.v_splitter.addWidget(self.editor_island)
 
@@ -693,6 +695,7 @@ class MainWindow(QMainWindow):
         font = self._get_current_font()
 
         # Propagate to subcomponents
+        self.markdown_workspace.apply_theme(self.current_theme)
         self.editor_tabs.apply_theme(self.current_theme, font)
         self.terminal_panel.apply_theme(self.current_theme, font)
         self.file_tree.apply_theme(self.current_theme)

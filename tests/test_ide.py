@@ -358,6 +358,34 @@ class WorkspaceTests(unittest.TestCase):
         app.processEvents()
         self.directory.cleanup()
 
+    def test_markdown_preview_renders_live_buffer_and_tracks_active_file(self):
+        path = self.root / "docker.MD"
+        original = "## Nginx\n\n- Verificar con `docker ps`\n"
+        path.write_text(original)
+        tabs = self.window.editor_tabs
+        workspace = self.window.markdown_workspace
+        editor = tabs.open_file(str(path))
+        self.assertTrue(workspace.toggle.isVisible())
+        workspace.toggle.click()
+        self.assertTrue(workspace.preview.isVisible())
+        self.assertEqual(workspace.preview.document().firstBlock().blockFormat().headingLevel(), 2)
+        self.assertIn("Verificar con docker ps", workspace.preview.toPlainText())
+        editor.append("\n**Cambio sin guardar**")
+        wait_for(lambda: "Cambio sin guardar" in workspace.preview.toPlainText())
+        self.assertEqual(path.read_text(), original)
+
+        other = self.root / "notas.txt"
+        other.touch()
+        tabs.open_file(str(other))
+        self.assertFalse(workspace.preview.isVisible())
+        self.assertFalse(workspace.toggle.isVisible())
+        tabs.open_file(str(path))
+        self.assertTrue(workspace.preview.isVisible())
+        QTest.keyClick(editor, Qt.Key.Key_M, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+        wait_for(lambda: not workspace.preview.isVisible())
+        self.assertTrue(tabs.save_file())
+        self.assertIn("**Cambio sin guardar**", path.read_text())
+
     def test_small_screen_single_run_button_and_preferences(self):
         window = self.window
         self.assertEqual(window.editor_stack.currentIndex(), 0)

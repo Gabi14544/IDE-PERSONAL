@@ -10,6 +10,10 @@ IDE nativo para Python y Rust en Linux. La interfaz usa PyQt6 y QScintilla; la t
 - La pestaña de ejecución muestra el código de salida y se reutiliza en la siguiente ejecución. Si ya hay un programa activo, primero hay que detenerlo.
 - El cierre del IDE permite guardar, descartar o cancelar cuando quedan cambios pendientes.
 
+## Vista previa de Markdown
+
+Abrí un archivo `.md` o `.markdown` y pulsá **Vista previa** en la barra de pestañas, o usá **Ctrl+Shift+M**. Mientras escribís, el panel muestra el texto con formato y las imágenes locales relativas al documento. En ventanas angostas aparece debajo del editor. Volvé a pulsar el botón para dedicar todo el espacio al texto fuente.
+
 ## Docker
 
 Desde **Docker → Crear o abrir archivo** podés preparar un `Dockerfile`, un `.dockerignore` y un `compose.yaml` en la raíz del proyecto. Si el archivo existe, se abre para editarlo. Al crear o abrir un Dockerfile, o al entrar a un proyecto que ya tiene uno, podés elegir **Editar manualmente** o **Analizar proyecto**. Para volver a abrir el asistente usá **Docker → Generar Dockerfile del proyecto**.
