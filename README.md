@@ -4,11 +4,21 @@ IDE nativo para Python y Rust en Linux. La interfaz usa PyQt6 y QScintilla; la t
 
 ## Interfaz y ejecución
 
-- Elegí **Porcelana oscuro** o **Porcelana claro** desde **Ajustes → Tema**. Ambos presentan el explorador, el editor y la terminal en tarjetas redondeadas, con Inter para los controles e IBM Plex Mono para el código. Los temas anteriores siguen disponibles en **Ajustes**, junto con la fuente y su tamaño.
+- Pulsá el sol o la luna para alternar **Brisa claro** y **Brisa oscuro**. El IDE recuerda el tema. El engranaje de **Ajustes** conserva las paletas anteriores, la fuente y su tamaño.
+- El espacio de trabajo **Pulso** tiene explorador, editor y terminal en columnas ajustables. El paisaje de Brisa aparece solo cuando hay espacio libre bajo la salida de la terminal.
 - Un único botón **Ejecutar** guarda el archivo activo y lo abre en una pestaña de ejecución independiente. Las terminales de trabajo conservan sus comandos y su directorio.
 - Python usa el intérprete de la `.venv` más cercana al archivo y salida sin búfer. También se pueden ejecutar scripts Bash, proyectos Cargo y archivos Rust sueltos. Rust requiere `cargo`/`rustc`; las compilaciones Cargo se limitan a un trabajo.
 - La pestaña de ejecución muestra el código de salida y se reutiliza en la siguiente ejecución. Si ya hay un programa activo, primero hay que detenerlo.
 - El cierre del IDE permite guardar, descartar o cancelar cuando quedan cambios pendientes.
+
+## Panel de Git
+
+Abrí **Git** para mostrar el panel inferior. Volvé a **Editor** para ocultarlo. Se necesita Git 2.23 o posterior para cambiar de rama y quitar archivos del índice.
+
+- Filtrá las ramas locales y remotas. Un clic localiza su último commit dentro del historial cargado. Con doble clic podés confirmar el cambio a una rama local o crear una rama de seguimiento. Si la rama remota ya tiene un nombre local coincidente, se muestra la comparación. Guardá las ediciones antes de cambiar de rama.
+- **Historial** muestra hasta 100 commits con sus conexiones. Seleccioná uno para ver el autor, las líneas añadidas y eliminadas y los archivos. Con doble clic en un archivo abrís sus diferencias. **Comparar** muestra diferencias entre HEAD y otra rama.
+- En **Cambios**, elegí un archivo y usá **Preparar** o **Quitar** para cambiar el índice. **Commit** registra todos los cambios preparados con el mensaje que ingreses.
+- El botón de actualizar vuelve a leer los datos locales. Para traer referencias remotas, ejecutá `git fetch` en la terminal y actualizá el panel. Las operaciones de red se mantienen en la terminal.
 
 ## Vista previa de Markdown
 
