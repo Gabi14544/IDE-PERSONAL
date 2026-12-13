@@ -108,7 +108,7 @@ class FileTreePanel(QWidget):
 
     def _apply_style(self, theme_dict: dict = None):
         th = theme_dict or THEME
-        self.proxy_model.icon_color = th["text"]
+        self.proxy_model.icon_color = th.get("accent", th["text"])
         self.tree_view.viewport().update()
         text = th.get("text", "#E4E4E7")
         surface = th.get("surface", th.get("surface0", "#2B2D30"))
@@ -124,11 +124,11 @@ class FileTreePanel(QWidget):
                 background-color: transparent;
                 color: {text};
                 border: none;
-                font-size: 14px;
+                font-size: 12px;
             }}
             QTreeView::item {{
-                padding: 5px 5px;
-                border-radius: 4px;
+                padding: 4px 4px;
+                border-radius: 7px;
             }}
             QTreeView::item:hover {{
                 background-color: {surface};

@@ -24,6 +24,7 @@ from PyQt6.QtCore import (
     pyqtSignal,
     QProcess,
 )
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtGui import (
     QColor,
     QFont,
@@ -315,6 +316,9 @@ class PTYTerminalWidget(QPlainTextEdit):
         self.theme = theme_dict
         if font:
             self._terminal_font = QFont(font)
+        landscape = theme_dict.get("landscape")
+        self._landscape = (QSvgRenderer(str(Path(__file__).resolve().parents[1] / "assets" / landscape))
+                           if landscape else None)
         self._terminal_font.setStyleHint(QFont.StyleHint.Monospace)
         self._terminal_font.setFixedPitch(True)
         self.setFont(self._terminal_font)
@@ -518,6 +522,15 @@ class PTYTerminalWidget(QPlainTextEdit):
 
     def paintEvent(self, event):
         super().paintEvent(event)
+        # Only decorate unused space below the last output block.
+        if self._landscape and self.verticalScrollBar().maximum() == 0:
+            viewport = self.viewport()
+            height = min(104, viewport.width() * 104 // 348)
+            y = viewport.height() - height
+            if self.cursorRect(QTextCursor(self.document().lastBlock())).bottom() + 6 < y:
+                painter = QPainter(viewport)
+                self._landscape.render(painter, QRect(0, y, viewport.width(), height).toRectF())
+                painter.end()
         rect = self._terminal_cursor_rect()
         if rect.intersects(self.viewport().rect()):
             color = QColor(
@@ -736,8 +749,8 @@ class TerminalPanel(QWidget):
         header = QWidget()
         header.setObjectName("islandHeader")
         bar = QHBoxLayout(header)
-        bar.setContentsMargins(12, 3, 8, 3)
-        title = QLabel("❯_   Terminal")
+        bar.setContentsMargins(5, 3, 2, 3)
+        title = QLabel("Terminal")
         title.setObjectName("islandHeaderTitle")
         bar.addWidget(title)
         self.lbl_run_status = QLabel("")
@@ -745,6 +758,8 @@ class TerminalPanel(QWidget):
         bar.addWidget(self.lbl_run_status)
         bar.addStretch()
         self.btn_stop = QPushButton("■")
+        self.btn_stop.setObjectName("islandHeaderBtn")
+        self.btn_stop.setFixedSize(23, 23)
         self.btn_stop.setToolTip("Interrumpir ejecución o terminal activa (Shift+F5)")
         self.btn_stop.clicked.connect(self.stop_current_process)
         bar.addWidget(self.btn_stop)
@@ -762,6 +777,7 @@ class TerminalPanel(QWidget):
         layout.addWidget(header)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
+        self.tabs.setTabBarAutoHide(True)
         self.tabs.tabBar().setDrawBase(False)
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)

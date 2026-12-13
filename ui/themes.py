@@ -228,8 +228,8 @@ THEMES["Órbita"] = {
 }
 
 
-THEMES[DEFAULT_THEME_NAME] = {
-    **THEMES["Órbita"], "name": DEFAULT_THEME_NAME,
+THEMES["Porcelana oscuro"] = {
+    **THEMES["Órbita"], "name": "Porcelana oscuro",
     "canvas_bg": "#0e100f", "card_bg": "#191c19", "header_bg": "#191c19",
     "card_border": "#3c423c", "text": "#eef1ec", "text_muted": "#b2b9af",
     "accent": "#a1d58c", "accent_hover": "#bbdfa9", "run_bg": "#30662c",
@@ -256,8 +256,40 @@ THEMES["Porcelana claro"] = {
 }
 
 
+THEMES["Brisa claro"] = {
+    **THEMES["Porcelana claro"], "name": "Brisa claro", "landscape": "brisa-day.svg",
+    "canvas_bg": "#edeff7", "card_bg": "#ffffff", "header_bg": "#ffffff",
+    "card_border": "#dfe3ef", "text": "#373d56", "text_muted": "#606983",
+    "accent": "#4b51d9", "accent_hover": "#4147be", "run_bg": "#5256dc",
+    "run_hover": "#4549ca", "surface": "#f5f6fc", "surface_hover": "#edeff7",
+    "input_bg": "#f5f6fc", "editor_bg": "#ffffff", "editor_fg": "#373d56",
+    "editor_line_num_bg": "#ffffff", "editor_line_num_fg": "#6d7892",
+    "editor_current_line": "#f1f3ff", "editor_selection": "#e9ebff",
+    "editor_caret": "#4b51d9", "syntax_keyword": "#883dbc", "syntax_string": "#08785b",
+    "syntax_func": "#305bcb", "syntax_identifier": "#373d56", "syntax_comment": "#717d95",
+    "syntax_class": "#ad501e", "syntax_number": "#ac6213", "syntax_operator": "#883dbc",
+    "terminal_bg": "#ffffff", "terminal_fg": "#373d56", "green": "#078063",
+    "yellow": "#b3551b", "red": "#c0435f", "blue": "#3762cc",
+}
+THEMES["Brisa oscuro"] = {
+    **THEMES["Porcelana oscuro"], "name": "Brisa oscuro", "landscape": "brisa-night.svg",
+    "canvas_bg": "#131625", "card_bg": "#1d2134", "header_bg": "#1d2134",
+    "card_border": "#333950", "text": "#d8dcf2", "text_muted": "#b2b9d4",
+    "accent": "#aeb3ff", "accent_hover": "#c6c9ff", "run_bg": "#a9acff",
+    "run_fg": "#18173a", "run_hover": "#c6c9ff", "surface": "#262b42",
+    "surface_hover": "#2d334c", "input_bg": "#262b42", "editor_bg": "#1d2134",
+    "editor_fg": "#d8dcf2", "editor_line_num_bg": "#1d2134", "editor_line_num_fg": "#949ebb",
+    "editor_current_line": "#2a3050", "editor_selection": "#343965",
+    "editor_caret": "#aeb3ff", "syntax_keyword": "#cfa2ff", "syntax_string": "#82dcbc",
+    "syntax_func": "#91b7ff", "syntax_identifier": "#d8dcf2", "syntax_comment": "#96a3c4",
+    "syntax_class": "#ffc28a", "syntax_number": "#f7be73", "syntax_operator": "#cfa2ff",
+    "terminal_bg": "#1d2134", "terminal_fg": "#d8dcf2", "green": "#65e3be",
+    "yellow": "#ffb17e", "red": "#fc93a5", "blue": "#93bcff",
+}
+
+
 def get_theme_names() -> list:
-    return [DEFAULT_THEME_NAME, "Porcelana claro"] + [name for name in THEMES if not name.startswith("Porcelana")]
+    return ["Brisa claro", "Brisa oscuro"] + [name for name in THEMES if not name.startswith("Brisa")]
 
 
 def get_theme(name: str) -> dict:
@@ -269,13 +301,13 @@ def generate_qss(theme: dict) -> str:
     t = theme
     close_icon = (Path(__file__).resolve().parents[1] / "assets" / "close-tab.svg").as_posix()
     return f"""
-        QWidget {{ color: {t['text']}; font-family: 'Inter', 'Noto Sans', 'DejaVu Sans', sans-serif; font-size: 14px; }}
+        QWidget {{ color: {t['text']}; font-family: 'Inter', 'Noto Sans', 'DejaVu Sans', sans-serif; font-size: 13px; }}
         QMainWindow, QWidget#centralCanvas {{ background: {t['canvas_bg']}; }}
         QDialog, QMenu {{ background: {t['card_bg']}; }}
         QWidget#welcomePage {{ background: {t['editor_bg']}; }}
-        QLabel#brandLabel {{ font-size: 22px; font-weight: 600; }}
+        QLabel#brandLabel {{ font-size: 19px; font-weight: 600; }}
         QLabel#mutedLabel, QLabel#islandHeaderTitle {{ color: {t['text_muted']}; }}
-        QLabel#islandHeaderTitle {{ color: {t['text']}; font-size: 15px; font-weight: 600; }}
+        QLabel#islandHeaderTitle {{ color: {t['text']}; font-size: 14px; font-weight: 600; }}
         QLabel#welcomeTitle {{ font-size: 28px; font-weight: 600; }}
         QLabel#welcomeHints {{ color: {t['text_muted']}; font-size: 12px; padding-top: 24px; }}
         QWidget#islandHeader {{ background: {t['header_bg']}; border-bottom: 1px solid {t['card_border']}; }}
@@ -333,7 +365,23 @@ def generate_qss(theme: dict) -> str:
         QTabBar::tab {{ border: 1px solid {t['card_border']}; border-radius: 7px;
             margin: 1px 3px 4px 0; padding: 5px 10px; background: {t['surface']}; }}
         QTabBar::tab:selected {{ background: {t['editor_selection']}; color: {t['text']}; }}
-        QScrollArea#gitScroll, QWidget#gitPanel {{ background: {t['card_bg']}; }}
+        QTabBar::tab {{ border: none; background: transparent; font-size: 12px; padding: 6px 9px; }}
+        QTabBar::tab:selected, QPushButton#activity:checked {{
+            color: {t['accent']}; background: {t['editor_selection']}; font-weight: 600;
+        }}
+        QWidget#activities {{ background: {t['surface']}; border-radius: 11px; }}
+        QPushButton#activity {{ padding: 5px 12px; border-radius: 8px; font-weight: 500; }}
+        QPushButton#panelToggle, QPushButton#projectPicker {{ border: none; background: transparent; padding: 5px; }}
+        QPushButton#panelToggle:hover, QPushButton#projectPicker:hover {{ background: {t['card_border']}; }}
+        QPushButton#btnRunActive, QPushButton#primary {{
+            background: {t.get('run_bg', t['accent'])}; color: {t.get('run_fg', 'white' if 'run_bg' in t else t['canvas_bg'])};
+            border-radius: 8px; font-weight: 600; }}
+        QPushButton#primary:hover {{ background: {t.get('run_hover', t['accent_hover'])}; }}
+        QPushButton#primary:disabled {{ background: {t['surface']}; color: {t['text_muted']}; }}
+        QStatusBar {{ background: {t['canvas_bg']}; border: none; }}
+        QLabel#crumb {{ color: {t['text_muted']}; font-size: 12px; padding: 3px 9px; }}
+        QPushButton#branchStatus {{ color: {t['accent']}; font-size: 12px; padding: 1px 6px; }}
+        QLineEdit {{ border-radius: 7px; padding: 5px 8px; }}
         QToolTip {{ background: {t['card_bg']}; color: {t['text']}; border: 1px solid {t['card_border']}; padding: 4px; }}
     """
 

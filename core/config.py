@@ -10,7 +10,7 @@ from PyQt6.QtCore import QSettings
 
 APP_NAME = "PyMint IDE"
 APP_ORG = "PyMint"
-DEFAULT_THEME_NAME = "Porcelana oscuro"
+DEFAULT_THEME_NAME = "Brisa claro"
 APP_VERSION = "0.1.0"
 
 # Files and directories ignored by file tree, search, and indexing
@@ -88,7 +88,7 @@ class SettingsManager:
 
     def get_theme(self) -> str:
         previous = str(self._settings.value("theme", ""))
-        initial = "Porcelana claro" if "Light" in previous else DEFAULT_THEME_NAME
+        initial = "Brisa oscuro" if "Dark" in previous else DEFAULT_THEME_NAME
         return str(self._settings.value("appearance/theme", initial))
 
     def set_theme(self, theme_name: str):
@@ -110,7 +110,7 @@ class SettingsManager:
         self._settings.setValue("font_family", family)
 
     def get_font_size(self) -> int:
-        return int(self._settings.value("font_size", 13))
+        return int(self._settings.value("font_size", 11))
 
     def set_font_size(self, size: int):
         self._settings.setValue("font_size", size)
