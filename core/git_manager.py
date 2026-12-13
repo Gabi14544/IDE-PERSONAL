@@ -1,146 +1,237 @@
-"""
-PyMint IDE - Git Manager (Minimalist Version)
-Focuses strictly on branch discovery and recent commit history.
-All active modifications (add, commit, push, pull) are performed via integrated terminal.
-"""
+"""Asynchronous, repository-scoped Git operations for the Pulso dock."""
 
 import os
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
+
 from core.config import settings
 
 
+@dataclass(frozen=True)
+class Branch:
+    name: str
+    oid: str
+    remote: bool = False
+
+    @property
+    def ref(self):
+        return ("refs/remotes/" if self.remote else "refs/heads/") + self.name
+
+
+@dataclass(frozen=True)
+class Change:
+    path: str
+    index: str
+    worktree: str
+
+
+def parse_status(output):
+    """Porcelain v2, -z and --no-renames keep even multiline paths unambiguous."""
+    headers, changes = {}, []
+    for record in output.split("\0"):
+        if record.startswith("# "):
+            _, key, value = record.split(" ", 2)
+            headers[key] = value
+        elif record.startswith("? "):
+            changes.append(Change(record[2:], ".", "?"))
+        elif record.startswith(("1 ", "u ")):
+            fields = record.split(" ", 8 if record[0] == "1" else 10)
+            changes.append(Change(fields[-1], *fields[1]))
+    return headers, changes
+
+
+@dataclass(frozen=True)
+class Commit:
+    oid: str
+    author: str
+    age: str
+    subject: str
+    lane: int
+    incoming: tuple
+    outgoing: tuple
+
+
+def short_age(timestamp):
+    if not timestamp.isdigit():
+        return "—"
+    delta = int(datetime.now().timestamp()) - int(timestamp)
+    for seconds, unit in ((31536000, "a"), (2592000, "mes"), (86400, "d"), (3600, "h"), (60, "min")):
+        if delta >= seconds:
+            return f"{delta // seconds} {unit}"
+    return "Ahora"
+
+
+def parse_log(output):
+    """Keep a lane for each pending parent. Edges join adjacent row centres."""
+    fields = output.removesuffix("\0").split("\0")
+    pending = []
+    for i in range(0, len(fields) - 4, 5):
+        oid, parents, author, age, subject = fields[i : i + 5]
+        incoming = tuple(range(len(pending)))
+        if oid not in pending:
+            pending.append(oid)
+        lane = pending.index(oid)
+        old = pending.copy()
+        pending.pop(lane)
+        parent_ids = parents.split()
+        for j, parent in enumerate(parent_ids):
+            if parent not in pending:
+                pending.insert(lane + j, parent)
+        edges = [(j, pending.index(other)) for j, other in enumerate(old) if j != lane]
+        edges.extend((lane, pending.index(parent)) for parent in parent_ids)
+        yield Commit(oid, author, short_age(age), subject, lane, incoming, tuple(edges))
+
+
+def has_git_metadata(folder):
+    marker = folder / ".git"
+    return marker.is_file() or (marker / "HEAD").is_file()
+
+
 class GitManager(QObject):
-    """Coordinates Git branch querying and commit history logging."""
+    failed = pyqtSignal(str)
+    changed = pyqtSignal()
+    switched = pyqtSignal(str)
+    busy_changed = pyqtSignal(bool)
 
-    branches_updated = pyqtSignal(str, list)         # current_branch, list_of_all_branches
-    log_graph_updated = pyqtSignal(str)              # formatted git log text
-    status_updated = pyqtSignal(list, list)          # backwards compatibility
-
-    def __init__(self, repo_dir: str = "", parent=None):
+    def __init__(self, repo_dir="", parent=None):
         super().__init__(parent)
-        self.repo_dir = ""
-        self.current_branch = "master"
         self._active_processes = set()
+        self._reads = {}
+        self.busy = False
         self.set_repo_dir(repo_dir or os.getcwd())
 
-    def set_repo_dir(self, path: str):
-        """Resolves the canonical repository root using git rev-parse --show-toplevel."""
-        target = os.path.abspath(path) if path else os.getcwd()
-        self.repo_dir = target
+    def set_repo_dir(self, path):
+        self.stop_all()
+        folder = Path(path).absolute()
+        self.repo_dir = str(next((p for p in (folder, *folder.parents) if has_git_metadata(p)), folder))
+        self.current_branch = ""
 
-        # Walking parent markers avoids spawning and synchronously waiting for Git
-        # on the UI thread at startup, and supports linked worktrees (.git files).
-        while True:
-            if os.path.exists(os.path.join(target, ".git")):
-                self.repo_dir = target
-                break
-            parent = os.path.dirname(target)
-            if parent == target:
-                break
-            target = parent
-
-    def is_repo(self) -> bool:
-        """Checks if current directory is inside a Git repository."""
-        return os.path.exists(os.path.join(self.repo_dir, ".git"))
+    def is_repo(self):
+        return has_git_metadata(Path(self.repo_dir))
 
     def stop_all(self):
-        """Terminates active background git processes."""
+        self._reads.clear()
         for proc in list(self._active_processes):
-            try:
-                proc.kill()
-                proc.waitForFinished(50)
-            except Exception:
-                pass
-        self._active_processes.clear()
+            self._active_processes.discard(proc)
+            proc.kill()
+            proc.waitForFinished(100)
 
-    def _run_git_async(self, args: list, callback=None):
-        """Runs git command asynchronously using QProcess."""
-        if not self.is_repo():
+    def read(self, key, args, callback):
+        """Only the newest request of each kind can update the current project."""
+        if key in self._reads:
+            self._reads.pop(key).kill()
+        self._start(key, ["--no-optional-locks", *args], callback)
+
+    def write(self, args, *, switch=False):
+        if self.busy:
             return
+        self.busy = True
+        self.busy_changed.emit(True)
+        self._start(None, args, lambda _: self.switched.emit(self.repo_dir) if switch else None)
 
-        git_bin = settings.get_git_path()
+    def _start(self, key, args, callback):
         proc = QProcess(self)
         proc.setWorkingDirectory(self.repo_dir)
         self._active_processes.add(proc)
+        if key:
+            self._reads[key] = proc
 
-        def on_finished(exit_code, exit_status):
-            self._active_processes.discard(proc)
-            try:
-                stdout = bytes(proc.readAllStandardOutput()).decode("utf-8", errors="replace")
-                stderr = bytes(proc.readAllStandardError()).decode("utf-8", errors="replace")
-                proc.deleteLater()
-            except RuntimeError:
+        def done(code, *_):
+            proc.deleteLater()
+            if proc not in self._active_processes:
                 return
+            self._active_processes.remove(proc)
+            if key:
+                if self._reads.get(key) is not proc:
+                    return
+                del self._reads[key]
+            if not code:
+                callback(bytes(proc.readAllStandardOutput()).decode(errors="replace"))
+            if not key:
+                self.busy = False
+                self.busy_changed.emit(False)
+                self.changed.emit()
+            if code:
+                error = bytes(proc.readAllStandardError()).decode(errors="replace")
+                self.failed.emit(error.strip() or proc.errorString())
 
-            if callback:
-                try:
-                    callback(exit_code == 0, stdout, stderr)
-                except Exception:
-                    pass
+        def on_error(error):
+            if error == QProcess.ProcessError.FailedToStart:
+                done(-1)
 
-        proc.finished.connect(on_finished)
-        proc.start(git_bin, args)
+        proc.finished.connect(done)
+        proc.errorOccurred.connect(on_error)
+        proc.start(settings.get_git_path(), ["--literal-pathspecs", *args])
+        proc.closeWriteChannel()
 
-    def refresh_branches(self):
-        """Fetches all local and remote branches (git branch -a)."""
-        if not self.is_repo():
-            self.branches_updated.emit("", [])
-            return
+    def status(self, callback):
+        def receive(output):
+            headers, changes = parse_status(output)
+            self.current_branch = headers.get("branch.head", "")
+            callback(headers, changes)
 
-        def parse(success, stdout, stderr):
-            if not success:
-                return
-            branches = []
-            current = ""
-            for line in stdout.splitlines():
-                raw = line.strip()
-                if not raw:
-                    continue
-                if raw.startswith("* "):
-                    branch_name = raw[2:].strip()
-                    current = branch_name
-                    branches.append(f"* {branch_name}")
-                else:
-                    branches.append(raw)
-
-            if current:
-                self.current_branch = current
-            self.branches_updated.emit(self.current_branch, branches)
-
-        self._run_git_async(["branch", "-a", "--no-color"], parse)
-
-    def refresh_log_graph(self):
-        """Fetches the last 40 commits formatted cleanly."""
-        if not self.is_repo():
-            self.log_graph_updated.emit("No Git repository found in this folder.")
-            return
-
-        def parse(success, stdout, stderr):
-            if success and stdout.strip():
-                self.log_graph_updated.emit(stdout.strip())
-            elif success:
-                self.log_graph_updated.emit("No commits yet in this repository.")
-            else:
-                self.log_graph_updated.emit(f"Error fetching git log: {stderr.strip()}")
-
-        self._run_git_async(
-            ["log", "--graph", "--pretty=format:%h - %s (%cr) <%an>", "--abbrev-commit", "-n", "40"],
-            parse,
+        self.read(
+            "status", ["status", "--porcelain=v2", "--branch", "--no-renames", "-z", "-uall"], receive
         )
 
-    def checkout_branch(self, branch_name: str):
-        """Checks out selected branch."""
-        clean_name = branch_name.replace("* ", "").strip()
-        if clean_name.startswith("remotes/origin/"):
-            clean_name = clean_name.replace("remotes/origin/", "").strip()
+    def branches(self, callback):
+        def receive(output):
+            branches = []
+            for line in output.split("\n"):
+                if not line:
+                    continue
+                ref, oid, target = line.split("\t")
+                if not target:
+                    _, kind, name = ref.split("/", 2)
+                    branches.append(Branch(name, oid, kind == "remotes"))
+            callback(branches)
 
-        def on_done(success, stdout, stderr):
-            self.refresh_branches()
-            self.refresh_log_graph()
+        self.read(
+            "refs",
+            [
+                "for-each-ref",
+                "--format=%(refname)%09%(objectname)%09%(symref)",
+                "refs/heads/",
+                "refs/remotes/",
+            ],
+            receive,
+        )
 
-        self._run_git_async(["checkout", clean_name], on_done)
+    def history(self, callback):
+        self.read(
+            "log",
+            [
+                "log",
+                "--no-show-signature",
+                "--no-notes",
+                "--all",
+                "--topo-order",
+                "-n",
+                "100",
+                "-z",
+                "--format=%H%x00%P%x00%an%x00%at%x00%s",
+            ],
+            lambda output: callback(list(parse_log(output))),
+        )
 
-    def refresh_status(self):
-        """Compatibility method for editor file save hooks."""
-        self.refresh_branches()
-        self.refresh_log_graph()
+    def files(self, oid, callback):
+        self.read(
+            "files",
+            [
+                "show",
+                "--no-show-signature",
+                "--format=",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--first-parent",
+                "--numstat",
+                "-z",
+                "--no-renames",
+                oid,
+                "--",
+            ],
+            callback,
+        )

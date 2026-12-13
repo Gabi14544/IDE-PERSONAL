@@ -4,20 +4,21 @@ Handles multiple open files, tab switching, modification indicators (*),
 saving, and lint/formatting integration with dynamic theme switching.
 """
 
-from pathlib import Path
-from ui.workspace_icons import file_icon
 import os
-from PyQt6.QtWidgets import (
-    QTabWidget,
-    QMessageBox,
-)
-from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QFont
+from pathlib import Path
 
-from ui.code_editor import CodeEditor
-from core.linter_runner import LinterRunner
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QMessageBox,
+    QTabWidget,
+)
+
 from core.config import settings
+from core.linter_runner import LinterRunner
+from ui.code_editor import CodeEditor
 from ui.themes import get_theme
+from ui.workspace_icons import file_icon
 
 
 class EditorTabs(QTabWidget):
@@ -48,6 +49,28 @@ class EditorTabs(QTabWidget):
         self.linter.format_completed.connect(self._on_format_completed)
 
         self._apply_tab_style()
+
+    def has_unsaved_changes(self):
+        return any(editor.isModified() for editor in self._editors.values())
+
+    def reload_project(self, project):
+        """Reconcile clean buffers after Git has actually switched branches."""
+        for path, editor in list(self._editors.items()):
+            if editor.isModified() or not Path(path).is_relative_to(project):
+                continue
+            try:
+                content = Path(path).read_text(encoding="utf-8", errors="replace")
+            except FileNotFoundError:
+                self.close_tab(self.indexOf(editor))
+                continue
+            except OSError as error:
+                self.status_message_requested.emit(str(error))
+                continue
+            if content != editor.text():
+                line, column = editor.getCursorPosition()
+                editor.setText(content)
+                editor.setModified(False)
+                editor.setCursorPosition(min(line, editor.lines() - 1), column)
 
     def confirm_close(self):
         """Offer to save modified files before the window shuts down."""

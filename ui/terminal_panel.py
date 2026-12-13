@@ -1,7 +1,5 @@
 """Bounded PTY sessions with batched, incremental Qt rendering."""
 
-from collections import deque
-from dataclasses import dataclass, field
 import errno
 import fcntl
 import os
@@ -9,44 +7,48 @@ import shlex
 import shutil
 import signal
 import struct
-import termios
 import subprocess
 import sys
+import termios
+from collections import deque
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ClassVar
 
 import pyte
 from PyQt6.QtCore import (
-    Qt,
     QEvent,
+    QProcess,
     QRect,
     QSocketNotifier,
+    Qt,
     QTimer,
     pyqtSignal,
-    QProcess,
 )
-from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtGui import (
     QColor,
     QFont,
     QPainter,
-    QTextCursor,
-    QTextCharFormat,
     QSyntaxHighlighter,
+    QTextCharFormat,
+    QTextCursor,
 )
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
+    QApplication,
     QHBoxLayout,
-    QTabWidget,
+    QLabel,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
-    QLabel,
-    QApplication,
-    QMenu,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
 
 from core.config import settings
 from ui.themes import get_theme
+from ui.workspace_icons import icon
 
 
 @dataclass(frozen=True)
@@ -191,7 +193,7 @@ class TerminalScreen(pyte.Screen):
 class TerminalHighlighter(QSyntaxHighlighter):
     """Render the terminal's real SGR colors, rather than guessing from prompt text."""
 
-    COLORS = {
+    COLORS: ClassVar = {
         "black": "#454b59",
         "red": "#e27881",
         "green": "#a2c98d",
@@ -210,7 +212,7 @@ class TerminalHighlighter(QSyntaxHighlighter):
         "brightwhite": "#ffffff",
     }
 
-    LIGHT_COLORS = {
+    LIGHT_COLORS: ClassVar = {
         "black": "#262824", "red": "#a03636", "green": "#376832", "brown": "#795319",
         "blue": "#345b98", "magenta": "#814088", "cyan": "#246c70", "white": "#757770",
         "brightblack": "#646861", "brightred": "#b33943", "brightgreen": "#387b30",
@@ -226,7 +228,7 @@ class TerminalHighlighter(QSyntaxHighlighter):
     def color(self, value, fallback):
         if value == "default":
             return QColor(fallback)
-        palette = self.LIGHT_COLORS if self.terminal.theme["name"] == "Porcelana claro" else self.COLORS
+        palette = self.LIGHT_COLORS if not self.terminal.theme["is_dark"] else self.COLORS
         return QColor(palette.get(value, f"#{value}"))
 
     def highlightBlock(self, text):
@@ -750,16 +752,21 @@ class TerminalPanel(QWidget):
         header.setObjectName("islandHeader")
         bar = QHBoxLayout(header)
         bar.setContentsMargins(5, 3, 2, 3)
+        bar.setSpacing(3)
+        self.terminal_icon = QLabel()
+        bar.addWidget(self.terminal_icon)
         title = QLabel("Terminal")
+        title.setMinimumWidth(66)
         title.setObjectName("islandHeaderTitle")
         bar.addWidget(title)
         self.lbl_run_status = QLabel("")
         self.lbl_run_status.setObjectName("mutedLabel")
+        self.lbl_run_status.setMinimumWidth(0)
         bar.addWidget(self.lbl_run_status)
         bar.addStretch()
         self.btn_stop = QPushButton("■")
         self.btn_stop.setObjectName("islandHeaderBtn")
-        self.btn_stop.setFixedSize(23, 23)
+        self.btn_stop.setFixedSize(20, 23)
         self.btn_stop.setToolTip("Interrumpir ejecución o terminal activa (Shift+F5)")
         self.btn_stop.clicked.connect(self.stop_current_process)
         bar.addWidget(self.btn_stop)
@@ -770,7 +777,7 @@ class TerminalPanel(QWidget):
         ):
             button = QPushButton(text)
             button.setObjectName("islandHeaderBtn")
-            button.setFixedSize(26, 24)
+            button.setFixedSize(21, 24)
             button.setToolTip(tooltip)
             button.clicked.connect(callback)
             bar.addWidget(button)
@@ -880,5 +887,6 @@ class TerminalPanel(QWidget):
 
     def apply_theme(self, theme_dict, font=None):
         self.theme = theme_dict
+        self.terminal_icon.setPixmap(icon("terminal", theme_dict["accent"]).pixmap(16, 16))
         for index in range(self.tabs.count()):
             self.tabs.widget(index).apply_theme(theme_dict, font)

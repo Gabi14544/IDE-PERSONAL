@@ -8,7 +8,7 @@ import os
 import re
 from itertools import count
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QListView
+from PyQt6.QtWidgets import QLabel, QListView
 from PyQt6.QtGui import QColor, QFont, QKeyEvent
 from PyQt6.Qsci import (
     QsciScintilla,
@@ -138,6 +138,10 @@ class CodeEditor(QsciScintilla):
     def __init__(self, filepath: str = "", lsp_worker=None, theme_dict: dict = None, parent=None):
         super().__init__(parent)
         self.filepath = filepath
+        self.breadcrumbs = QLabel(self)
+        self.breadcrumbs.setTextFormat(Qt.TextFormat.PlainText)
+        self.breadcrumbs.setObjectName("breadcrumbs")
+        self.breadcrumbs.setToolTip(filepath)
         self.is_dockerfile = file_kind(Path(filepath).name) == "dockerfile"
         self.lsp_worker = lsp_worker
         self.theme = theme_dict or get_theme(settings.get_theme())
@@ -157,6 +161,21 @@ class CodeEditor(QsciScintilla):
         self._init_margins()
         self._init_lexer()
         self._connect_signals()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if not hasattr(self, "breadcrumbs"):
+            return
+        height = 27 if self.height() >= 235 and self.filepath else 0
+        if self.viewportMargins().top() != height:
+            self.setViewportMargins(0, height, 0, 0)
+        self.breadcrumbs.setGeometry(0, 0, self.width(), height)
+        path = Path(self.filepath)
+        parts = path.parts[-2:]
+        trail = "    ›    ".join(parts)
+        self.breadcrumbs.setText(self.breadcrumbs.fontMetrics().elidedText(
+            trail, Qt.TextElideMode.ElideLeft, max(0, self.width() - 22)
+        ))
 
     def _init_editor_settings(self):
         """Configure editor behavior and theme colors."""

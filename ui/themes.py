@@ -1,24 +1,20 @@
-"""
-PyMint IDE - Visual Themes Management (JetBrains Air Architecture)
-Provides 4 complete themes: JetBrains Air Dark, JetBrains Air Light,
-Cursor Midnight Dark, and VS Code Light Hybrid.
-"""
+"""Color palettes and shared workspace and lexer styling."""
 
 from pathlib import Path
 
-from core.config import DEFAULT_THEME_NAME
-
-from PyQt6.QtGui import QColor
 from PyQt6.Qsci import (
+    QsciLexerBash,
+    QsciLexerCPP,
+    QsciLexerJSON,
+    QsciLexerMarkdown,
+    QsciLexerProperties,
     QsciLexerPython,
     QsciLexerSQL,
-    QsciLexerJSON,
     QsciLexerYAML,
-    QsciLexerBash,
-    QsciLexerMarkdown,
-    QsciLexerCPP,
-    QsciLexerProperties,
 )
+from PyQt6.QtGui import QColor
+
+from core.config import DEFAULT_THEME_NAME
 
 THEMES = {
     "JetBrains Air Dark": {
@@ -305,10 +301,10 @@ def generate_qss(theme: dict) -> str:
         QMainWindow, QWidget#centralCanvas {{ background: {t['canvas_bg']}; }}
         QDialog, QMenu {{ background: {t['card_bg']}; }}
         QWidget#welcomePage {{ background: {t['editor_bg']}; }}
-        QLabel#brandLabel {{ font-size: 19px; font-weight: 600; }}
+        QLabel#brandLabel {{ font-size: 19px; font-weight: bold; }}
         QLabel#mutedLabel, QLabel#islandHeaderTitle {{ color: {t['text_muted']}; }}
-        QLabel#islandHeaderTitle {{ color: {t['text']}; font-size: 14px; font-weight: 600; }}
-        QLabel#welcomeTitle {{ font-size: 28px; font-weight: 600; }}
+        QLabel#islandHeaderTitle {{ color: {t['text']}; font-size: 14px; font-weight: bold; }}
+        QLabel#welcomeTitle {{ font-size: 28px; font-weight: bold; }}
         QLabel#welcomeHints {{ color: {t['text_muted']}; font-size: 12px; padding-top: 24px; }}
         QWidget#islandHeader {{ background: {t['header_bg']}; border-bottom: 1px solid {t['card_border']}; }}
         QPushButton, QToolButton {{ background: transparent; color: {t['text']}; border: 1px solid transparent;
@@ -317,9 +313,7 @@ def generate_qss(theme: dict) -> str:
         QPushButton:pressed {{ background: {t['surface']}; }}
         QPushButton:disabled {{ color: {t['text_muted']}; }}
         QPushButton:focus, QToolButton:focus {{ border: 1px solid {t['accent']}; }}
-        QPushButton#btnRunActive {{ background: {t['accent']}; color: {t['canvas_bg']}; font-weight: 600; padding: 5px 14px; }}
-        QPushButton#btnRunActive:hover {{ background: {t['accent_hover']}; }}
-        QPushButton#btnRunActive:disabled {{ background: {t['surface']}; color: {t['text_muted']}; }}
+        QPushButton#btnRunActive {{ padding: 6px 14px; }}
         QPushButton#islandHeaderBtn {{ color: {t['text_muted']}; padding: 0; font-size: 14px; }}
         QSplitter::handle {{ background: transparent; }}
         QSplitter::handle:hover {{ background: {t['accent']}; }}
@@ -336,9 +330,8 @@ def generate_qss(theme: dict) -> str:
         QComboBox QAbstractItemView {{ background: {t['card_bg']}; color: {t['text']}; selection-background-color: {t['surface_hover']}; }}
         QTabWidget::pane {{ border: none; }}
         QTabBar {{ background: {t['header_bg']}; }}
-        QTabBar::tab {{ background: {t['header_bg']}; color: {t['text_muted']}; padding: 6px 12px;
-            border: none; border-bottom: 2px solid transparent; }}
-        QTabBar::tab:selected {{ background: {t['card_bg']}; color: {t['text']}; border-bottom: 1px solid {t['accent']}; }}
+        QTabBar::tab {{ color: {t['text_muted']}; border: none; background: transparent; font-size: 12px;
+            border-radius: 7px; margin: 1px 3px 4px 0; padding: 6px 9px; }}
         QTabBar::close-button {{ image: url("{close_icon}"); width: 12px; height: 12px; }}
         QTabBar::close-button:hover {{ background: {t['surface_hover']}; }}
         QTabBar::tab:hover:!selected {{ background: {t['surface']}; }}
@@ -351,23 +344,11 @@ def generate_qss(theme: dict) -> str:
         QScrollBar::handle:hover {{ background: {t['text_muted']}; }}
         QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
         QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
-        QStatusBar {{ background: {t['header_bg']}; color: {t['text_muted']}; border-top: 1px solid {t['card_border']}; }}
+        QStatusBar {{ background: {t['canvas_bg']}; border: none; color: {t['text_muted']}; }}
         QStatusBar QLabel, QPushButton#ramServicesBtn {{ color: {t['text_muted']}; font-size: 11px; }}
         QStatusBar::item {{ border: none; }}
-        QPushButton#projectPicker, QPushButton#panelToggle {{
-            background: {t['surface']}; border: 1px solid {t['card_border']}; border-radius: 7px;
-        }}
-        QPushButton#projectPicker:hover, QPushButton#panelToggle:hover {{ background: {t['surface_hover']}; }}
-        QPushButton#btnRunActive {{ background: {t.get('run_bg', t['accent'])};
-            color: {'white' if 'run_bg' in t else t['canvas_bg']}; border-radius: 7px; }}
-        QPushButton#btnRunActive:hover {{ background: {t.get('run_hover', t['accent_hover'])}; }}
-        QPushButton#btnRunActive:disabled {{ background: {t['surface']}; color: {t['text_muted']}; }}
-        QTabBar::tab {{ border: 1px solid {t['card_border']}; border-radius: 7px;
-            margin: 1px 3px 4px 0; padding: 5px 10px; background: {t['surface']}; }}
-        QTabBar::tab:selected {{ background: {t['editor_selection']}; color: {t['text']}; }}
-        QTabBar::tab {{ border: none; background: transparent; font-size: 12px; padding: 6px 9px; }}
         QTabBar::tab:selected, QPushButton#activity:checked {{
-            color: {t['accent']}; background: {t['editor_selection']}; font-weight: 600;
+            color: {t['accent']}; background: {t['editor_selection']}; font-weight: bold;
         }}
         QWidget#activities {{ background: {t['surface']}; border-radius: 11px; }}
         QPushButton#activity {{ padding: 5px 12px; border-radius: 8px; font-weight: 500; }}
@@ -375,11 +356,12 @@ def generate_qss(theme: dict) -> str:
         QPushButton#panelToggle:hover, QPushButton#projectPicker:hover {{ background: {t['card_border']}; }}
         QPushButton#btnRunActive, QPushButton#primary {{
             background: {t.get('run_bg', t['accent'])}; color: {t.get('run_fg', 'white' if 'run_bg' in t else t['canvas_bg'])};
-            border-radius: 8px; font-weight: 600; }}
-        QPushButton#primary:hover {{ background: {t.get('run_hover', t['accent_hover'])}; }}
-        QPushButton#primary:disabled {{ background: {t['surface']}; color: {t['text_muted']}; }}
-        QStatusBar {{ background: {t['canvas_bg']}; border: none; }}
-        QLabel#crumb {{ color: {t['text_muted']}; font-size: 12px; padding: 3px 9px; }}
+            border-radius: 8px; font-weight: bold; }}
+        QPushButton#btnRunActive:hover, QPushButton#primary:hover {{ background: {t.get('run_hover', t['accent_hover'])}; }}
+        QPushButton#btnRunActive:disabled, QPushButton#primary:disabled {{ background: {t['surface']}; color: {t['text_muted']}; }}
+        QLabel#breadcrumbs {{ color: {t['text_muted']}; border-top: 1px solid {t['card_border']};
+            background: {t['editor_bg']}; font-size: 12px; padding-left: 8px; }}
+        QAbstractScrollArea::corner {{ background: {t['card_bg']}; }}
         QPushButton#branchStatus {{ color: {t['accent']}; font-size: 12px; padding: 1px 6px; }}
         QLineEdit {{ border-radius: 7px; padding: 5px 8px; }}
         QToolTip {{ background: {t['card_bg']}; color: {t['text']}; border: 1px solid {t['card_border']}; padding: 4px; }}

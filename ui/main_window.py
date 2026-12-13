@@ -8,46 +8,47 @@ from functools import lru_cache
 from itertools import islice
 from pathlib import Path
 
-from core.docker import COMPOSE_FILES, TEMPLATES, docker_command, file_kind
-
-from core.execution import command_for_file
-from PyQt6.QtWidgets import (
-    QMainWindow,
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QSplitter,
-    QLabel,
-    QPushButton,
-    QComboBox,
-    QFileDialog,
-    QMenu, QMenuBar, QGraphicsDropShadowEffect,
-    QScrollArea,
-    QFrame,
-    QStackedWidget,
-    QApplication,
-    QSizePolicy,
-    QDialog, QFormLayout, QDialogButtonBox,
-)
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QColor, QIcon, QAction, QKeySequence, QFont, QFontDatabase
+from PyQt6.QtGui import QAction, QFont, QFontDatabase, QKeySequence
+from PyQt6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMenu,
+    QMenuBar,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QSplitter,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from core.config import APP_NAME, settings
-from core.lsp_worker import LSPWorker
-from core.uv_manager import UVManager
-from core.git_manager import GitManager
-from core.service_guard import ServiceGuard, MemoryMonitor
-
-from ui.file_tree import FileTreePanel
-from ui.docker_wizard import offer_dockerfile
+from core.docker import COMPOSE_FILES, TEMPLATES, docker_command, file_kind
 from core.docker_authoring import project_files
+from core.execution import command_for_file
+from core.git_manager import GitManager
+from core.lsp_worker import LSPWorker
+from core.service_guard import MemoryMonitor, ServiceGuard
+from core.uv_manager import UVManager
+from ui.docker_wizard import offer_dockerfile
 from ui.editor_tabs import EditorTabs
+from ui.file_tree import FileTreePanel
+from ui.git_panel import GitPanel
 from ui.markdown_preview import MarkdownWorkspace
 from ui.terminal_panel import TerminalPanel
-from ui.git_panel import GitPanel
-from ui.workspace_icons import icon
+from ui.themes import generate_qss, get_theme, get_theme_names
 from ui.workspace_card import WorkspaceCard
-from ui.themes import get_theme, get_theme_names, generate_qss
+from ui.workspace_icons import icon
 
 
 @lru_cache(maxsize=1)
@@ -125,8 +126,11 @@ class MainWindow(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setObjectName("gitScroll")
+        scroll.setStyleSheet("QScrollArea#gitScroll { background: transparent; }")
         widget.setObjectName("gitPanel")
         scroll.setWidget(widget)
+        widget.setAutoFillBackground(False)
+        scroll.viewport().setAutoFillBackground(False)
         return scroll
 
     def _init_ui(self):
@@ -134,54 +138,75 @@ class MainWindow(QMainWindow):
         central.setObjectName("centralCanvas")
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(10, 8, 10, 2)
+        root.setContentsMargins(7, 3, 7, 0)
         root.setSpacing(4)
 
-        self.top_bar = WorkspaceCard()
+        self.top_bar = QWidget()
         bar = QHBoxLayout(self.top_bar)
-        bar.setContentsMargins(18, 12, 16, 17)
-        bar.setSpacing(8)
-        logo = QLabel()
-        leaves = Path(__file__).resolve().parents[1] / "assets/pymint-leaves.svg"
-        logo.setPixmap(QIcon(str(leaves)).pixmap(28, 25))
-        bar.addWidget(logo)
-        brand = QLabel("PyMint")
-        brand.setObjectName("brandLabel")
-        bar.addWidget(brand)
+        bar.setContentsMargins(10, 4, 9, 4)
+        bar.setSpacing(7)
+        self.logo = QLabel()
+        bar.addWidget(self.logo)
+        self.brand = QLabel("PyMint")
+        self.brand.setObjectName("brandLabel")
+        bar.addWidget(self.brand)
         self.navigation = QMenuBar(self.top_bar)
         self.navigation.setNativeMenuBar(False)
         bar.addWidget(self.navigation)
-        bar.addStretch()
         self.project_picker = QPushButton()
         self.project_picker.setObjectName("projectPicker")
         self.project_picker.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.project_picker.setMaximumWidth(145)
         self.project_picker.clicked.connect(self._action_open_folder)
         self._update_project_picker()
-        bar.addWidget(self.project_picker, 1)
+        bar.addWidget(self.project_picker, 2)
+        bar.addStretch(1)
+        group = QWidget()
+        group.setObjectName("activities")
+        activities = QHBoxLayout(group)
+        activities.setContentsMargins(4, 3, 4, 3)
+        activities.setSpacing(3)
+        self.editor_button = QPushButton("Editor")
+        self.git_button = QPushButton("Git")
+        self.terminal_toggle = QPushButton("Terminal")
+        self.docker_button = QPushButton("Docker")
+        self.editor_button.setCheckable(True)
+        self.git_button.setCheckable(True)
+        self.editor_button.setChecked(True)
+        self.editor_button.clicked.connect(lambda: self._select_activity("editor"))
+        self.git_button.clicked.connect(lambda: self._select_activity("git"))
+        self.terminal_toggle.clicked.connect(self._toggle_terminal)
+        self.terminal_toggle.setToolTip("Mostrar u ocultar terminal (Ctrl+J)")
+        for btn in (self.editor_button, self.git_button, self.terminal_toggle, self.docker_button):
+            btn.setObjectName("activity")
+            activities.addWidget(btn)
+        bar.addWidget(group)
+        bar.addStretch(2)
+        self.current_file = QLabel()
+        self.current_file.setObjectName("mutedLabel")
+        self.current_file.setTextFormat(Qt.TextFormat.PlainText)
+        self.current_file.setMaximumWidth(150)
+        self.current_file.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        bar.addWidget(self.current_file, 2)
         self.btn_run_active = QPushButton("▶  Ejecutar")
         self.btn_run_active.setObjectName("btnRunActive")
         self.btn_run_active.setToolTip("Guardar y ejecutar archivo activo (F5 / Ctrl+R)")
         self.btn_run_active.setEnabled(False)
         self.btn_run_active.clicked.connect(self.run_active_file)
         bar.addWidget(self.btn_run_active)
-        self.terminal_toggle = QPushButton()
+        self.theme_toggle = QPushButton()
         self.sidebar_toggle = QPushButton()
+        self.preferences = QPushButton()
         for button, title, callback in (
-            (self.terminal_toggle, "Mostrar u ocultar terminal (Ctrl+J)", self._toggle_terminal),
+            (self.theme_toggle, "Alternar Brisa claro y oscuro", self._toggle_theme),
             (self.sidebar_toggle, "Mostrar u ocultar panel lateral (Ctrl+B)", self._toggle_sidebar),
+            (self.preferences, "Ajustes de apariencia", self._show_preferences),
         ):
             button.setObjectName("panelToggle")
             button.setAccessibleName(title)
             button.setToolTip(title)
             button.clicked.connect(callback)
             bar.addWidget(button)
-        for button in (self.project_picker, self.btn_run_active, self.terminal_toggle, self.sidebar_toggle):
-            shadow = QGraphicsDropShadowEffect(button)
-            shadow.setBlurRadius(6)
-            shadow.setOffset(0, 2)
-            shadow.setColor(QColor(0, 0, 0, 55))
-            button.setGraphicsEffect(shadow)
         root.addWidget(self.top_bar)
 
         self.h_splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -189,7 +214,7 @@ class MainWindow(QMainWindow):
         self.h_splitter.setChildrenCollapsible(False)
         self.lateral_island = WorkspaceCard()
         self.lateral_island.setObjectName("lateralIsland")
-        self.lateral_island.setMinimumWidth(150)
+        self.lateral_island.setMinimumWidth(174)
         lateral = QVBoxLayout(self.lateral_island)
         lateral.setContentsMargins(13, 8, 13, 14)
         lateral.setSpacing(0)
@@ -198,6 +223,7 @@ class MainWindow(QMainWindow):
         heading = QHBoxLayout(self.lateral_header)
         heading.setContentsMargins(12, 6, 8, 6)
         self.lbl_lateral_title = QLabel("Explorador")
+        self.lbl_lateral_title.setMinimumWidth(76)
         self.lbl_lateral_title.setObjectName("islandHeaderTitle")
         heading.addWidget(self.lbl_lateral_title)
         heading.addStretch()
@@ -214,12 +240,8 @@ class MainWindow(QMainWindow):
         collapse.clicked.connect(self._toggle_sidebar)
         heading.addWidget(collapse)
         lateral.addWidget(self.lateral_header)
-        self.lateral_stack = QStackedWidget()
         self.file_tree = FileTreePanel(self.project_dir, self)
-        self.lateral_stack.addWidget(self.file_tree)
-        self.git_panel = GitPanel(self.git_manager, self)
-        self.lateral_stack.addWidget(self._wrap_in_scroll(self.git_panel))
-        lateral.addWidget(self.lateral_stack)
+        lateral.addWidget(self.file_tree)
         self.h_splitter.addWidget(self.lateral_island)
 
         self.v_splitter = QSplitter(Qt.Orientation.Vertical)
@@ -252,7 +274,7 @@ class MainWindow(QMainWindow):
         self.markdown_workspace = MarkdownWorkspace(self.editor_tabs)
         self.editor_stack.addWidget(self.markdown_workspace)
         editors.addWidget(self.editor_stack)
-        self.v_splitter.addWidget(self.editor_island)
+        self.h_splitter.addWidget(self.editor_island)
 
         self.terminal_island = WorkspaceCard()
         self.terminal_island.setObjectName("terminalIsland")
@@ -261,15 +283,37 @@ class MainWindow(QMainWindow):
         self.terminal_panel = TerminalPanel(self.project_dir, self.current_theme, self)
         self.terminal_panel.collapse_requested.connect(self._toggle_terminal)
         terminal_layout.addWidget(self.terminal_panel)
-        self.v_splitter.addWidget(self.terminal_island)
-        self.v_splitter.setStretchFactor(0, 1)
-        self.v_splitter.setStretchFactor(1, 0)
-        self.v_splitter.setSizes([480, 180])
-        self.h_splitter.addWidget(self.v_splitter)
-        self.h_splitter.setStretchFactor(0, 1)
+        self.h_splitter.addWidget(self.terminal_island)
         self.h_splitter.setStretchFactor(1, 1)
-        self.h_splitter.setSizes([290, 820])
-        root.addWidget(self.h_splitter, 1)
+        self.h_splitter.setSizes([257, 730, 355])
+        self.h_splitter.setMinimumHeight(100)
+        self.terminal_island.setMinimumWidth(210)
+        self.v_splitter.addWidget(self.h_splitter)
+        self.git_panel = GitPanel(self.git_manager, self.editor_tabs, self.current_theme)
+        self.git_scroll = self._wrap_in_scroll(self.git_panel)
+        self.git_panel.close_requested.connect(lambda: self._select_activity("editor"))
+        self.v_splitter.addWidget(self.git_scroll)
+        self.v_splitter.setStretchFactor(0, 1)
+        self.v_splitter.setSizes([350, 340])
+        self.git_scroll.hide()
+        root.addWidget(self.v_splitter, 1)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if not hasattr(self, "preferences"):
+            return
+        width = event.size().width()
+        self.project_picker.setVisible(width >= 1020)
+        self.brand.setVisible(width >= 800)
+        self.current_file.setVisible(width >= 1120)
+        self.docker_button.setVisible(width >= 920)
+        self.terminal_toggle.setText("Terminal" if width >= 860 else "")
+        self.editor_button.setText("Editor" if width >= 750 else "")
+        self.sidebar_toggle.setVisible(width >= 735)
+        self.btn_run_active.setText("▶  Ejecutar" if width >= 750 else "▶")
+
+    def _toggle_theme(self):
+        self.apply_theme("Brisa claro" if self.current_theme["is_dark"] else "Brisa oscuro")
 
     def _show_preferences(self):
         dialog = QDialog(self)
@@ -324,7 +368,7 @@ class MainWindow(QMainWindow):
         # File Menu
         menu_file = menubar.addMenu("&Archivos")
         menu_file.addAction("Explorador del proyecto", lambda: self._select_activity("files"))
-        menubar.addAction("&Git", lambda: self._select_activity("git"))
+        menu_file.addAction("&Git", lambda: self._select_activity("git"))
 
         act_open_folder = QAction("Abrir &carpeta…", self)
         act_open_folder.setShortcut(QKeySequence("Ctrl+O"))
@@ -413,8 +457,9 @@ class MainWindow(QMainWindow):
 
         menu_run.addSeparator()
 
-        docker = menubar.addMenu("&Docker")
-        menubar.addAction("A&justes", self._show_preferences)
+        docker = menu_file.addMenu("&Docker")
+        self.docker_button.setMenu(docker)
+        menu_file.addAction("A&justes", self._show_preferences)
         for label, operation in (("Construir imagen", "build"),
                                  ("Construir y ejecutar contenedor", "run"),
                                  ("Iniciar Compose", "up"), ("Bajar Compose", "down")):
@@ -509,6 +554,12 @@ class MainWindow(QMainWindow):
         self.status_bar.setFixedHeight(28)
         self.status_bar.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
+        self.current_branch = QPushButton("Git")
+        self.current_branch.setObjectName("branchStatus")
+        self.current_branch.setMaximumWidth(185)
+        self.current_branch.clicked.connect(lambda: self._select_activity("git"))
+        self.git_panel.branch_changed.connect(self._set_branch_label)
+        self.status_bar.addWidget(self.current_branch)
         self.lbl_status_msg = QLabel("Listo")
         self.lbl_status_msg.setWordWrap(False)
         self.lbl_status_msg.setFixedHeight(24)
@@ -543,6 +594,11 @@ class MainWindow(QMainWindow):
 
         self._update_env_status()
 
+    def _set_branch_label(self, text):
+        self.current_branch.setToolTip(text)
+        short = self.current_branch.fontMetrics().elidedText(text, Qt.TextElideMode.ElideMiddle, 141)
+        self.current_branch.setText(short.replace("&", "&&"))
+
     def set_status_message(self, text: str):
         """Universal status message handler enforcing a single short line (max 90 chars)."""
         clean = " ".join(str(text).splitlines()).strip()
@@ -563,9 +619,6 @@ class MainWindow(QMainWindow):
         self.editor_tabs.active_editor_changed.connect(self._on_active_editor_changed)
         self.editor_tabs.file_saved.connect(self._refresh_visible_git)
 
-        # Git terminal hand-off
-        self.git_panel.run_in_terminal_requested.connect(self._run_git_command_in_terminal)
-
         # Memory monitor
         self.memory_monitor.memory_updated.connect(self._on_memory_updated)
         self.memory_monitor.check_memory()
@@ -574,13 +627,17 @@ class MainWindow(QMainWindow):
         self.service_guard.service_status_changed.connect(self._on_service_status_changed)
 
     def _select_activity(self, tab_name: str):
-        index = 0 if tab_name == "files" else 1
-        self.lateral_stack.setCurrentIndex(index)
-        self.lateral_island.show()
-        self.lbl_lateral_title.setText("Explorador" if index == 0 else "Control de versiones")
-        self.new_file_button.setVisible(index == 0)
-        if index == 1:
+        if tab_name == "files":
+            self.lateral_island.show()
+            return
+        show_git = tab_name == "git"
+        self.editor_button.setChecked(not show_git)
+        self.git_button.setChecked(show_git)
+        self.git_scroll.setVisible(show_git)
+        if show_git:
             self.git_panel.refresh_all()
+        elif self.editor_tabs.current_editor():
+            self.editor_tabs.current_editor().setFocus()
 
     def _toggle_sidebar(self):
         self.lateral_island.setVisible(not self.lateral_island.isVisible())
@@ -588,15 +645,8 @@ class MainWindow(QMainWindow):
     def _toggle_terminal(self):
         self.terminal_island.setVisible(not self.terminal_island.isVisible())
 
-    def _run_git_command_in_terminal(self, cmd: str):
-        """Executes a git command interactively in the terminal island."""
-        self.terminal_island.setVisible(True)
-        term = self.terminal_panel.current_terminal() or self.terminal_panel.new_terminal_tab("Git")
-        term.setFocus()
-        term.write_to_pty(cmd)
-
     def _refresh_visible_git(self, _filepath):
-        if self.lateral_island.isVisible() and self.lateral_stack.currentIndex() == 1:
+        if self.git_scroll.isVisible():
             self.git_panel.refresh_all()
 
     def _on_cursor_info(self, line, col):
@@ -611,6 +661,8 @@ class MainWindow(QMainWindow):
         self._cursor_editor = editor
         self.editor_stack.setCurrentIndex(1 if editor else 0)
         self.btn_run_active.setEnabled(editor is not None)
+        self.current_file.setText(Path(editor.filepath).name if editor else "")
+        self.current_file.setToolTip(editor.filepath if editor else "")
         if editor:
             editor.cursor_info_changed.connect(self._on_cursor_info)
             line, col = editor.getCursorPosition()
@@ -669,9 +721,9 @@ class MainWindow(QMainWindow):
     def _update_env_status(self):
         venv_py = settings.get_venv_python(self.project_dir)
         if venv_py:
-            self.lbl_env.setText(f"Python: <font color='{self.current_theme['green']}'>.venv (Active)</font>")
+            self.lbl_env.setText(f"Python · <font color='{self.current_theme['green']}'>.venv</font>")
         else:
-            self.lbl_env.setText("Python: System (No .venv)")
+            self.lbl_env.setText("Python · sistema")
 
     def apply_theme(self, theme_name: str):
         """Switches theme in real-time across UI cards, lexers, and terminal."""
@@ -680,10 +732,17 @@ class MainWindow(QMainWindow):
         settings.set_theme(theme_name)
 
         theme = self.current_theme
-        self.project_picker.setIcon(icon("folder", theme["text"]))
+        self.logo.setPixmap(icon("brand", theme["accent"]).pixmap(26, 26))
+        self.project_picker.setIcon(icon("folder", theme["accent"]))
+        self.theme_toggle.setIcon(icon("sun" if theme["is_dark"] else "moon", theme["text"]))
+        self.preferences.setIcon(icon("settings", theme["text"]))
+        self.current_branch.setIcon(icon("branch", theme["accent"]))
+        self.editor_button.setIcon(icon("code", theme["accent"]))
+        self.git_button.setIcon(icon("branch", theme["accent"]))
+        self.docker_button.setIcon(icon("box", theme["text"]))
         self.terminal_toggle.setIcon(icon("terminal", theme["text"]))
         self.sidebar_toggle.setIcon(icon("sidebar", theme["text"]))
-        for card, surface in ((self.top_bar, "header_bg"), (self.lateral_island, "card_bg"),
+        for card, surface in ((self.lateral_island, "card_bg"),
                               (self.editor_island, "editor_bg"), (self.terminal_island, "terminal_bg")):
             card.set_surface(theme[surface], theme["card_border"], theme["is_dark"])
 
@@ -741,6 +800,9 @@ class MainWindow(QMainWindow):
             self.editor_tabs.open_file(filepath)
 
     def set_project_directory(self, folder_path: str):
+        if self.git_manager.busy:
+            self.set_status_message("Esperá a que finalice la operación de Git.")
+            return
         self._offered_dockerfiles.clear()
         self.project_dir = folder_path
         QTimer.singleShot(0, self._discover_dockerfile)
@@ -752,6 +814,7 @@ class MainWindow(QMainWindow):
         self.file_tree.set_root_path(folder_path)
         self.uv_manager.set_project_dir(folder_path)
         self.git_manager.set_repo_dir(folder_path)
+        self.git_panel.reset()
         self.terminal_panel.set_project_dir(folder_path)
 
         self._update_env_status()
@@ -858,6 +921,10 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         """Clean shutdown."""
+        if self.git_manager.busy:
+            self.set_status_message("Esperá a que finalice la operación de Git.")
+            event.ignore()
+            return
         if not self._closing_confirmed:
             if not self.editor_tabs.confirm_close():
                 event.ignore()
