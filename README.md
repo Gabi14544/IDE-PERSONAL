@@ -18,7 +18,23 @@ Abrí **Git** para mostrar el panel inferior. Volvé a **Editor** para ocultarlo
 - Filtrá las ramas locales y remotas. Un clic localiza su último commit dentro del historial cargado. Con doble clic podés confirmar el cambio a una rama local o crear una rama de seguimiento. Si la rama remota ya tiene un nombre local coincidente, se muestra la comparación. Guardá las ediciones antes de cambiar de rama.
 - **Historial** muestra hasta 100 commits con sus conexiones. Seleccioná uno para ver el autor, las líneas añadidas y eliminadas y los archivos. Con doble clic en un archivo abrís sus diferencias. **Comparar** muestra diferencias entre HEAD y otra rama.
 - En **Cambios**, elegí un archivo y usá **Preparar** o **Quitar** para cambiar el índice. **Commit** registra todos los cambios preparados con el mensaje que ingreses.
-- El botón de actualizar vuelve a leer los datos locales. Para traer referencias remotas, ejecutá `git fetch` en la terminal y actualizá el panel. Las operaciones de red se mantienen en la terminal.
+- El botón de actualizar vuelve a leer los datos locales. Para traer referencias remotas, ejecutá `git fetch` en la terminal y actualizá el panel. Para subir commits a GitHub, pulsá **Push** y revisá el destino en el panel de GitHub.
+
+## Cuenta de GitHub y publicación
+
+El panel **GitHub** usa [GitHub CLI](https://cli.github.com/) 2.46 o posterior para GitHub.com. En Linux Mint podés instalarlo con `sudo apt install gh` y consultar la versión con `gh --version`. Para iniciar proyectos nuevos desde el panel necesitás Git 2.28 o posterior.
+
+1. Abrí **GitHub → Iniciar sesión**. Pulsá **Abrir github.com/login/device** e ingresá el código de un solo uso en esa página. Revisá los permisos y autorizá GitHub CLI. El inicio incluye el permiso `workflow` para subir cambios a los archivos de Actions.
+2. La sesión de GitHub CLI se comparte entre proyectos y se conserva al cerrar PyMint. Si ya tenés una sesión de GitHub.com en `gh`, el panel la reconoce. **Agregar cuenta**, **Cambiar de cuenta** y **Cerrar sesión** afectan también a GitHub CLI fuera del IDE. Cerrar sesión quita la cuenta de este equipo. Podés revocar el acceso desde las aplicaciones autorizadas en GitHub.
+3. Elegí la carpeta con el selector del proyecto. Para un proyecto nuevo, creá un repositorio vacío con **Nuevo repositorio** (privado por defecto). Seleccionalo y usá **Vincular** para agregar un remoto. Si hace falta, se inicia Git en la carpeta. Los remotos existentes se conservan. También podés **Clonar** un repositorio en una carpeta nueva y abrirlo en el IDE.
+4. En **Cambios y commit**, prepará los archivos y escribí el mensaje. El commit se crea en la rama activa. Si Git necesita un nombre y correo, **Autor…** permite configurar tu usuario y correo privado de GitHub solo para ese proyecto.
+5. En **GitHub**, elegí la rama local y el remoto. **Push** sube los commits a la rama del mismo nombre sin cambiar la rama abierta. Verificá la cuenta, el destino y el último commit antes de confirmar. El panel evita el push forzado y los remotos con varias URL de publicación.
+
+El panel consulta los repositorios al abrirse. Usá **Actualizar** para ver los creados fuera del IDE y **Más** para cargar otra página. La búsqueda filtra los repositorios cargados. Seleccionar una fila de la lista no cambia el destino del push.
+
+PyMint delega la autenticación en GitHub CLI y no guarda tokens en el proyecto ni en las preferencias del IDE. Configurá el llavero del sistema antes de iniciar sesión. Si el llavero no está disponible, GitHub CLI puede guardar las credenciales en texto plano en su configuración. El panel usa la cuenta activa de `gh` e ignora los tokens de automatización del entorno. GitHub puede pedirte autorizar la cuenta de nuevo si vence la sesión, cambia un permiso o tu organización requiere SSO.
+
+El push y la clonación usan HTTPS. El panel reconoce remotos como `https://github.com/usuario/repo.git` y `git@github.com:usuario/repo.git`, sin modificar la URL guardada. **Usar también en terminal** es opcional. Al confirmar, `gh auth setup-git --hostname github.com` configura el gestor de credenciales HTTPS de Git para tu usuario, incluso fuera del IDE.
 
 ## YAML y GitHub Actions
 

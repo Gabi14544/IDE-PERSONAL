@@ -107,6 +107,7 @@ class GraphDelegate(QStyledItemDelegate):
 
 class GitPanel(WorkspaceCard):
     close_requested = pyqtSignal()
+    github_requested = pyqtSignal()
     branch_changed = pyqtSignal(str)
 
     def __init__(self, manager, editors, theme):
@@ -145,6 +146,8 @@ class GitPanel(WorkspaceCard):
         for btn in (self.log_button, self.changes_button):
             btn.setCheckable(True)
         bar.addStretch()
+        self.github_button = button("Push", self.github_requested.emit, "cloud")
+        self.github_button.setToolTip("Elegir cuenta y destino en GitHub")
         self.compare_button = button("Comparar", self.compare, "compare")
         self.create_button = button("Nueva rama", self.create, "branch", "primary")
         button("", self.refresh_all, "refresh").setToolTip("Actualizar los datos locales de Git")

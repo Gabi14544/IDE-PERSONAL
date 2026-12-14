@@ -44,6 +44,7 @@ from ui.docker_wizard import offer_dockerfile
 from ui.editor_tabs import EditorTabs
 from ui.file_tree import FileTreePanel
 from ui.git_panel import GitPanel
+from ui.github_panel import GitHubPanel
 from ui.actions_panel import ActionsPanel
 from ui.markdown_preview import MarkdownWorkspace
 from ui.terminal_panel import TerminalPanel
@@ -168,6 +169,10 @@ class MainWindow(QMainWindow):
         activities.setSpacing(3)
         self.editor_button = QPushButton("Editor")
         self.git_button = QPushButton("Git")
+        self.github_button = QPushButton("GitHub")
+        self.github_button.setCheckable(True)
+        self.github_button.setToolTip("GitHub · Cuenta, repositorios y push")
+        self.github_button.clicked.connect(lambda: self._select_activity("github"))
         self.actions_button = QPushButton("Actions")
         self.actions_button.setCheckable(True)
         self.actions_button.setToolTip("GitHub Actions · Ver workflows del proyecto")
@@ -181,7 +186,7 @@ class MainWindow(QMainWindow):
         self.git_button.clicked.connect(lambda: self._select_activity("git"))
         self.terminal_toggle.clicked.connect(self._toggle_terminal)
         self.terminal_toggle.setToolTip("Mostrar u ocultar terminal (Ctrl+J)")
-        for btn in (self.editor_button, self.git_button, self.actions_button, self.terminal_toggle, self.docker_button):
+        for btn in (self.editor_button, self.git_button, self.github_button, self.actions_button, self.terminal_toggle, self.docker_button):
             btn.setObjectName("activity")
             activities.addWidget(btn)
         bar.addWidget(group)
@@ -299,9 +304,19 @@ class MainWindow(QMainWindow):
         self.actions_panel = ActionsPanel(self.editor_tabs, self.current_theme)
         self.actions_panel.close_requested.connect(lambda: self._select_activity("editor"))
         self.actions_scroll = self._wrap_in_scroll(self.actions_panel)
+        self.github_panel = GitHubPanel(self.git_manager, self.current_theme)
+        self.github_scroll = self._wrap_in_scroll(self.github_panel)
+        self.github_panel.close_requested.connect(lambda: self._select_activity("editor"))
+        self.github_panel.git_requested.connect(self._show_git_page)
+        self.github_panel.folder_requested.connect(self._action_open_folder)
+        self.github_panel.client.cloned.connect(self.set_project_directory)
+        self.github_panel.client.git_changed.connect(self.git_panel.refresh_all)
+        self.github_panel.client.busy_changed.connect(self._guard_git)
+        self.git_panel.github_requested.connect(lambda: self._select_activity("github"))
         self.dock = QStackedWidget()
         self.dock.addWidget(self.git_scroll)
         self.dock.addWidget(self.actions_scroll)
+        self.dock.addWidget(self.github_scroll)
         self.v_splitter.addWidget(self.dock)
         self.v_splitter.setStretchFactor(0, 1)
         self.v_splitter.setSizes([350, 340])
@@ -313,11 +328,12 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "preferences"):
             return
         width = event.size().width()
-        self.actions_button.setText("Actions" if width >= 900 else "")
-        self.project_picker.setVisible(width >= 1080)
-        self.brand.setVisible(width >= 800)
-        self.current_file.setVisible(width >= 1120)
-        self.docker_button.setVisible(width >= 920)
+        self.github_button.setText("GitHub" if width >= 890 else "")
+        self.actions_button.setText("Actions" if width >= 990 else "")
+        self.project_picker.setVisible(width >= 1140)
+        self.brand.setVisible(width >= 830)
+        self.current_file.setVisible(width >= 1220)
+        self.docker_button.setVisible(width >= 1010)
         self.terminal_toggle.setText("Terminal" if width >= 860 else "")
         self.editor_button.setText("Editor" if width >= 750 else "")
         self.sidebar_toggle.setVisible(width >= 735)
@@ -380,6 +396,7 @@ class MainWindow(QMainWindow):
         menu_file = menubar.addMenu("&Archivos")
         menu_file.addAction("Explorador del proyecto", lambda: self._select_activity("files"))
         menu_file.addAction("&Git", lambda: self._select_activity("git"))
+        menu_file.addAction("GitHub · Cuenta y repositorios", lambda: self._select_activity("github"))
         menu_file.addAction("GitHub Actions", lambda: self._select_activity("actions"))
 
         act_open_folder = QAction("Abrir &carpeta…", self)
@@ -638,18 +655,33 @@ class MainWindow(QMainWindow):
         # Service Guard updates
         self.service_guard.service_status_changed.connect(self._on_service_status_changed)
 
+    def _guard_git(self, busy):
+        if not self.git_manager.busy:
+            self.git_panel.setDisabled(busy and self.github_panel.client.writing)
+
+    def _show_git_page(self, index):
+        self._select_activity("git")
+        self.git_panel.page(index)
+
     def _select_activity(self, tab_name: str):
         if tab_name == "files":
             self.lateral_island.show()
             return
         show_git = tab_name == "git"
         show_actions = tab_name == "actions"
+        show_github = tab_name == "github"
         self.editor_button.setChecked(tab_name == "editor")
         self.git_button.setChecked(show_git)
         self.actions_button.setChecked(show_actions)
-        self.dock.setCurrentWidget(self.actions_scroll if show_actions else self.git_scroll)
-        self.dock.setVisible(show_git or show_actions)
-        if show_actions:
+        self.github_button.setChecked(show_github)
+        panels = {"git": self.git_scroll, "github": self.github_scroll, "actions": self.actions_scroll}
+        if tab_name in panels:
+            self.dock.setCurrentWidget(panels[tab_name])
+        self.dock.setVisible(tab_name in panels)
+        if show_github:
+            if not self.github_panel.client.busy:
+                self.github_panel.refresh()
+        elif show_actions:
             self.actions_panel.refresh(self.git_manager.repo_dir)
         elif show_git:
             self.git_panel.refresh_all()
@@ -756,6 +788,8 @@ class MainWindow(QMainWindow):
         self.current_branch.setIcon(icon("branch", theme["accent"]))
         self.editor_button.setIcon(icon("code", theme["accent"]))
         self.git_button.setIcon(icon("branch", theme["accent"]))
+        self.github_button.setIcon(icon("cloud", theme["accent"]))
+        self.github_panel.apply_theme(theme)
         self.actions_button.setIcon(icon("actions", theme["accent"]))
         self.actions_panel.apply_theme(theme)
         self.docker_button.setIcon(icon("box", theme["text"]))
@@ -819,9 +853,10 @@ class MainWindow(QMainWindow):
             self.editor_tabs.open_file(filepath)
 
     def set_project_directory(self, folder_path: str):
-        if self.git_manager.busy:
+        if self.git_manager.busy or self.github_panel.client.writing:
             self.set_status_message("Esperá a que finalice la operación de Git.")
             return
+        self.github_panel.client.cancel()
         self._offered_dockerfiles.clear()
         self.project_dir = folder_path
         QTimer.singleShot(0, self._discover_dockerfile)
@@ -834,6 +869,8 @@ class MainWindow(QMainWindow):
         self.uv_manager.set_project_dir(folder_path)
         self.git_manager.set_repo_dir(folder_path)
         self.git_panel.reset()
+        if self.github_panel.isVisible():
+            self.github_panel.refresh()
         if self.actions_panel.isVisible():
             self.actions_panel.refresh(self.git_manager.repo_dir)
         self.terminal_panel.set_project_dir(folder_path)
@@ -942,7 +979,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         """Clean shutdown."""
-        if self.git_manager.busy:
+        if self.git_manager.busy or self.github_panel.client.writing:
             self.set_status_message("Esperá a que finalice la operación de Git.")
             event.ignore()
             return
@@ -959,6 +996,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(50, self.close)
             return
         self.editor_tabs.close_all()
+        self.github_panel.client.cancel()
         self.git_manager.stop_all()
         self.service_guard.stop_all()
 
