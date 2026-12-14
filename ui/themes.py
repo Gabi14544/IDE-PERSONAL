@@ -425,7 +425,11 @@ def style_lexer(lexer, ext: str, theme: dict):
     elif isinstance(lexer, QsciLexerYAML):
         lexer.setColor(comment_color, QsciLexerYAML.Comment)
         lexer.setColor(keyword_color, QsciLexerYAML.Keyword)
-        lexer.setColor(editor_fg, QsciLexerYAML.Identifier)
+        lexer.setColor(func_color, QsciLexerYAML.Identifier)
+        lexer.setColor(class_color, QsciLexerYAML.Reference)
+        lexer.setColor(keyword_color, QsciLexerYAML.DocumentDelimiter)
+        lexer.setColor(string_color, QsciLexerYAML.TextBlockMarker)
+        lexer.setColor(QColor(theme["red"]), QsciLexerYAML.SyntaxErrorMarker)
         lexer.setColor(number_color, QsciLexerYAML.Number)
         lexer.setColor(op_color, QsciLexerYAML.Operator)
     elif isinstance(lexer, QsciLexerBash):

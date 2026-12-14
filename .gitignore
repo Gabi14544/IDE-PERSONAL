@@ -6,3 +6,5 @@ venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+
+/tools/actions/node_modules/

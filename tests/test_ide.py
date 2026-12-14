@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import QApplication, QPushButton, QMessageBox
 from core.execution import command_for_file
 from core.lsp_worker import LSPWorker
 from ui.main_window import MainWindow
+from ui.themes import get_theme
 from ui.terminal_panel import PTYTerminalWidget, TerminalScreen, snapshot
 
 app = QApplication.instance() or QApplication([])
@@ -222,6 +223,7 @@ class TerminalTests(unittest.TestCase):
 
     def test_split_utf8_and_escape_sequences_keep_colors(self):
         widget = self.terminal()
+        widget.apply_theme(get_theme("Brisa oscuro"))
         for chunk in (
             b"\x1b]0;A split",
             b" title\x07\x1b=",
@@ -238,6 +240,12 @@ class TerminalTests(unittest.TestCase):
             for item in widget.document().firstBlock().layout().formats()
         ]
         self.assertIn("#e27881", colors)
+        widget.apply_theme(get_theme("Brisa claro"))
+        colors = [
+            item.format.foreground().color().name()
+            for item in widget.document().firstBlock().layout().formats()
+        ]
+        self.assertIn("#a03636", colors)
 
     def test_typing_does_not_replace_scrollback(self):
         widget = self.terminal()

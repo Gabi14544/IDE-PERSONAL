@@ -44,6 +44,7 @@ from ui.docker_wizard import offer_dockerfile
 from ui.editor_tabs import EditorTabs
 from ui.file_tree import FileTreePanel
 from ui.git_panel import GitPanel
+from ui.actions_panel import ActionsPanel
 from ui.markdown_preview import MarkdownWorkspace
 from ui.terminal_panel import TerminalPanel
 from ui.themes import generate_qss, get_theme, get_theme_names
@@ -125,9 +126,8 @@ class MainWindow(QMainWindow):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setObjectName("gitScroll")
-        scroll.setStyleSheet("QScrollArea#gitScroll { background: transparent; }")
-        widget.setObjectName("gitPanel")
+        scroll.setObjectName("activityScroll")
+        scroll.setStyleSheet("QScrollArea#activityScroll { background: transparent; }")
         scroll.setWidget(widget)
         widget.setAutoFillBackground(False)
         scroll.viewport().setAutoFillBackground(False)
@@ -168,6 +168,10 @@ class MainWindow(QMainWindow):
         activities.setSpacing(3)
         self.editor_button = QPushButton("Editor")
         self.git_button = QPushButton("Git")
+        self.actions_button = QPushButton("Actions")
+        self.actions_button.setCheckable(True)
+        self.actions_button.setToolTip("GitHub Actions · Ver workflows del proyecto")
+        self.actions_button.clicked.connect(lambda: self._select_activity("actions"))
         self.terminal_toggle = QPushButton("Terminal")
         self.docker_button = QPushButton("Docker")
         self.editor_button.setCheckable(True)
@@ -177,7 +181,7 @@ class MainWindow(QMainWindow):
         self.git_button.clicked.connect(lambda: self._select_activity("git"))
         self.terminal_toggle.clicked.connect(self._toggle_terminal)
         self.terminal_toggle.setToolTip("Mostrar u ocultar terminal (Ctrl+J)")
-        for btn in (self.editor_button, self.git_button, self.terminal_toggle, self.docker_button):
+        for btn in (self.editor_button, self.git_button, self.actions_button, self.terminal_toggle, self.docker_button):
             btn.setObjectName("activity")
             activities.addWidget(btn)
         bar.addWidget(group)
@@ -292,10 +296,16 @@ class MainWindow(QMainWindow):
         self.git_panel = GitPanel(self.git_manager, self.editor_tabs, self.current_theme)
         self.git_scroll = self._wrap_in_scroll(self.git_panel)
         self.git_panel.close_requested.connect(lambda: self._select_activity("editor"))
-        self.v_splitter.addWidget(self.git_scroll)
+        self.actions_panel = ActionsPanel(self.editor_tabs, self.current_theme)
+        self.actions_panel.close_requested.connect(lambda: self._select_activity("editor"))
+        self.actions_scroll = self._wrap_in_scroll(self.actions_panel)
+        self.dock = QStackedWidget()
+        self.dock.addWidget(self.git_scroll)
+        self.dock.addWidget(self.actions_scroll)
+        self.v_splitter.addWidget(self.dock)
         self.v_splitter.setStretchFactor(0, 1)
         self.v_splitter.setSizes([350, 340])
-        self.git_scroll.hide()
+        self.dock.hide()
         root.addWidget(self.v_splitter, 1)
 
     def resizeEvent(self, event):
@@ -303,7 +313,8 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "preferences"):
             return
         width = event.size().width()
-        self.project_picker.setVisible(width >= 1020)
+        self.actions_button.setText("Actions" if width >= 900 else "")
+        self.project_picker.setVisible(width >= 1080)
         self.brand.setVisible(width >= 800)
         self.current_file.setVisible(width >= 1120)
         self.docker_button.setVisible(width >= 920)
@@ -369,6 +380,7 @@ class MainWindow(QMainWindow):
         menu_file = menubar.addMenu("&Archivos")
         menu_file.addAction("Explorador del proyecto", lambda: self._select_activity("files"))
         menu_file.addAction("&Git", lambda: self._select_activity("git"))
+        menu_file.addAction("GitHub Actions", lambda: self._select_activity("actions"))
 
         act_open_folder = QAction("Abrir &carpeta…", self)
         act_open_folder.setShortcut(QKeySequence("Ctrl+O"))
@@ -631,10 +643,15 @@ class MainWindow(QMainWindow):
             self.lateral_island.show()
             return
         show_git = tab_name == "git"
-        self.editor_button.setChecked(not show_git)
+        show_actions = tab_name == "actions"
+        self.editor_button.setChecked(tab_name == "editor")
         self.git_button.setChecked(show_git)
-        self.git_scroll.setVisible(show_git)
-        if show_git:
+        self.actions_button.setChecked(show_actions)
+        self.dock.setCurrentWidget(self.actions_scroll if show_actions else self.git_scroll)
+        self.dock.setVisible(show_git or show_actions)
+        if show_actions:
+            self.actions_panel.refresh(self.git_manager.repo_dir)
+        elif show_git:
             self.git_panel.refresh_all()
         elif self.editor_tabs.current_editor():
             self.editor_tabs.current_editor().setFocus()
@@ -739,6 +756,8 @@ class MainWindow(QMainWindow):
         self.current_branch.setIcon(icon("branch", theme["accent"]))
         self.editor_button.setIcon(icon("code", theme["accent"]))
         self.git_button.setIcon(icon("branch", theme["accent"]))
+        self.actions_button.setIcon(icon("actions", theme["accent"]))
+        self.actions_panel.apply_theme(theme)
         self.docker_button.setIcon(icon("box", theme["text"]))
         self.terminal_toggle.setIcon(icon("terminal", theme["text"]))
         self.sidebar_toggle.setIcon(icon("sidebar", theme["text"]))
@@ -815,6 +834,8 @@ class MainWindow(QMainWindow):
         self.uv_manager.set_project_dir(folder_path)
         self.git_manager.set_repo_dir(folder_path)
         self.git_panel.reset()
+        if self.actions_panel.isVisible():
+            self.actions_panel.refresh(self.git_manager.repo_dir)
         self.terminal_panel.set_project_dir(folder_path)
 
         self._update_env_status()

@@ -7,9 +7,11 @@ from PyQt6.QtGui import QIcon, QPainter, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 
 from core.docker import has_docker_icon
+from core.yaml_support import YAML_SUFFIXES
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 OUTLINES = {
+    "actions": '<circle cx="5" cy="6" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h8M5 9v5q0 4 4 4h7"/>',
     "brand": '<path fill="currentColor" opacity=".65" d="M11 21Q0 20 1 5Q13 7 11 21Z"/><path fill="currentColor" d="M14 21Q12 5 23 2Q24 18 14 21Z"/>',
     "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
     "moon": '<path d="M21 13.3A9 9 0 1 1 10.7 3 7.5 7.5 0 0 0 21 13.3Z"/>',
@@ -29,6 +31,8 @@ OUTLINES = {
 
 @lru_cache(maxsize=96)
 def icon(name, color):
+    if name == "yaml":
+        return QIcon(str(ASSETS / "yaml.svg"))
     if name == "docker":
         return QIcon(str(ASSETS / "docker.svg"))
     if name == "python":
@@ -49,6 +53,8 @@ def icon(name, color):
 def file_icon(path, color, directory=False):
     if directory:
         return icon("folder", color)
+    if path.suffix.lower() in YAML_SUFFIXES:
+        return icon("yaml", "")
     if has_docker_icon(path):
         return icon("docker", color)
     return icon("python" if path.suffix == ".py" else "file", color)

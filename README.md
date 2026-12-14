@@ -20,6 +20,20 @@ Abrí **Git** para mostrar el panel inferior. Volvé a **Editor** para ocultarlo
 - En **Cambios**, elegí un archivo y usá **Preparar** o **Quitar** para cambiar el índice. **Commit** registra todos los cambios preparados con el mensaje que ingreses.
 - El botón de actualizar vuelve a leer los datos locales. Para traer referencias remotas, ejecutá `git fetch` en la terminal y actualizá el panel. Las operaciones de red se mantienen en la terminal.
 
+## YAML y GitHub Actions
+
+Los archivos `.yml` y `.yaml` tienen un icono YML en el explorador y las pestañas. El editor resalta la sintaxis, usa dos espacios de sangría y sugiere claves del documento, alias, valores y opciones de Compose. Escribí o usá **Ctrl+Espacio** y aceptá la sugerencia con **Enter**. Pulsá **F8** para recorrer los problemas o hacé clic sobre una marca del margen para leer el mensaje.
+
+En los workflows de `.github/workflows/` y en los archivos `action.yml` y `action.yaml`, PyMint usa el [servidor de lenguaje oficial de GitHub Actions](https://github.com/actions/languageservices/tree/main/languageserver) para validar la estructura y completar claves, valores y expresiones. Se inicia al abrir el primer archivo compatible y se cierra con la última pestaña de Actions. PyMint no carga extensiones de VS Code. Si el servidor no está instalado, siguen disponibles la validación de sintaxis con PyYAML y las sugerencias locales.
+
+Abrí **Actions** junto a **Git** para explorar los workflows de la carpeta del proyecto.
+
+- Elegí un archivo para ver sus eventos y los trabajos conectados por `needs`. El diagrama refleja las ediciones sin guardar.
+- Seleccioná un trabajo para ver su entorno y sus pasos. Hacé clic en el título del detalle, en un paso o en un aviso de **Problemas** para ir a la línea correspondiente.
+- **Nuevo workflow** crea un archivo con activación manual mediante `workflow_dispatch`. El botón de actualizar vuelve a buscar archivos en la carpeta.
+
+El panel muestra las definiciones locales. No requiere un token, no consulta el historial de ejecuciones en GitHub ni ejecuta los comandos del workflow.
+
 ## Vista previa de Markdown
 
 Abrí un archivo `.md` o `.markdown` y pulsá **Vista previa** en la barra de pestañas, o usá **Ctrl+Shift+M**. Mientras escribís, el panel muestra el texto con formato y las imágenes locales relativas al documento. En ventanas angostas aparece debajo del editor. Volvé a pulsar el botón para dedicar todo el espacio al texto fuente.
@@ -32,7 +46,7 @@ En edición manual, las sugerencias aparecen al escribir o con **Ctrl+Espacio**.
 
 El asistente recorre el proyecto, omite cachés y dependencias instaladas y permite elegir un servicio si hay varios. Reconoce proyectos Python, Node.js, Rust y Go. Usa los manifiestos, archivos de bloqueo compatibles y puntos de entrada detectados para proponer el Dockerfile. Revisá la base, las dependencias de sistema y el comando de inicio en la vista previa. **Guardar y construir** guarda la receta y construye la imagen en la terminal. Si falta `.dockerignore`, crea uno con exclusiones para Git, entornos, cachés y archivos de variables.
 
-El explorador y las pestañas identifican con la ballena Docker los Dockerfiles y variantes, archivos Compose, Bake, Stack, exclusiones y configuraciones Docker reconocidas. Los iconos de Python y Docker provienen de [Simple Icons](https://github.com/simple-icons/simple-icons/blob/13.0.0/icons/docker.svg). Referencias de sintaxis: [Dockerfile](https://docs.docker.com/reference/dockerfile/), [Compose](https://docs.docker.com/reference/compose-file/) y [Bake](https://docs.docker.com/build/bake/reference/).
+El explorador y las pestañas identifican con la ballena Docker los Dockerfiles y variantes, archivos Bake, exclusiones y configuraciones Docker reconocidas. Los archivos YAML de Compose y Stack usan el icono YML. Los iconos de Python y Docker provienen de [Simple Icons](https://github.com/simple-icons/simple-icons/blob/13.0.0/icons/docker.svg). Referencias de sintaxis: [Dockerfile](https://docs.docker.com/reference/dockerfile/), [Compose](https://docs.docker.com/reference/compose-file/) y [Bake](https://docs.docker.com/build/bake/reference/).
 
 - Con un Dockerfile abierto, **F5** guarda los cambios, construye la imagen y ejecuta su comando en un contenedor interactivo. Al salir se elimina el contenedor. Para crear solo la imagen, usá **Docker → Construir imagen**.
 - El contexto de construcción es la carpeta del proyecto, incluso para un `Dockerfile.dev` en una subcarpeta. Para archivos externos se usa su propia carpeta. Docker aplica las exclusiones de `.dockerignore` durante la construcción.
@@ -63,6 +77,8 @@ Requiere Linux y Python 3.10 o superior. En Linux Mint 22.3 se puede usar Python
 cd IDE-PERSONAL
 uv venv .venv
 uv pip install --python .venv/bin/python -r pyproject.toml --extra wheels ruff uv
+# Para el autocompletado y la validación oficial de Actions, con Node.js 20+ y npm
+npm ci --prefix tools/actions --ignore-scripts
 source .venv/bin/activate
 python main.py /ruta/a/tu/proyecto
 ```
@@ -80,6 +96,7 @@ La instalación lee las dependencias del manifiesto y ejecuta el proyecto desde 
 | Guardar / guardar todo | Ctrl+S / Ctrl+Shift+S |
 | Formatear con Ruff | Ctrl+Shift+F |
 | Autocompletado | Ctrl+Espacio |
+| Siguiente problema de YAML o Actions | F8 |
 | Mostrar panel lateral | Ctrl+B |
 | Mostrar terminal | Ctrl+J / Ctrl+` |
 | Pantalla completa | F11 |

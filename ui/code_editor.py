@@ -25,6 +25,8 @@ from PyQt6.Qsci import (
 from pathlib import Path
 from core.docker_authoring import suggestions
 from core.docker import file_kind
+from core.yaml_support import YAML_SUFFIXES
+from ui.yaml_editor import YamlSupport
 from core.config import settings, AUTOCOMPLETE_DEBOUNCE_MS
 from ui.themes import get_theme, style_lexer
 
@@ -135,17 +137,19 @@ class CodeEditor(QsciScintilla):
 
     LIST_ID_AUTOCOMPLETE = 1
 
-    def __init__(self, filepath: str = "", lsp_worker=None, theme_dict: dict = None, parent=None):
+    def __init__(self, filepath: str = "", lsp_worker=None, theme_dict: dict = None, parent=None, actions_server=None):
         super().__init__(parent)
         self.filepath = filepath
         self.breadcrumbs = QLabel(self)
         self.breadcrumbs.setTextFormat(Qt.TextFormat.PlainText)
         self.breadcrumbs.setObjectName("breadcrumbs")
         self.breadcrumbs.setToolTip(filepath)
-        self.is_dockerfile = file_kind(Path(filepath).name) == "dockerfile"
+        is_yaml = Path(filepath).suffix.lower() in YAML_SUFFIXES
+        self.is_dockerfile = not is_yaml and file_kind(Path(filepath).name) == "dockerfile"
         self.lsp_worker = lsp_worker
         self.theme = theme_dict or get_theme(settings.get_theme())
         self._current_req_id = 0
+        self._showing_diagnostic = False
         self._diagnostics = {}  # line (0-indexed) -> list of diagnostic dicts
 
         # Debounce timer for autocomplete to protect Celeron CPU
@@ -161,6 +165,9 @@ class CodeEditor(QsciScintilla):
         self._init_margins()
         self._init_lexer()
         self._connect_signals()
+        self.yaml = None
+        if is_yaml:
+            self.yaml = YamlSupport(self, actions_server)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -170,9 +177,17 @@ class CodeEditor(QsciScintilla):
         if self.viewportMargins().top() != height:
             self.setViewportMargins(0, height, 0, 0)
         self.breadcrumbs.setGeometry(0, 0, self.width(), height)
+        self.update_breadcrumbs()
+
+    def update_breadcrumbs(self):
         path = Path(self.filepath)
         parts = path.parts[-2:]
         trail = "    ›    ".join(parts)
+        if getattr(self, "yaml", None):
+            trail += "    ·    " + ("GitHub Actions" if self.yaml.server else "YAML")
+            count = len(self.yaml.diagnostics)
+            if count:
+                trail += f"    ·    {count} problema{'s' if count != 1 else ''} (F8)"
         self.breadcrumbs.setText(self.breadcrumbs.fontMetrics().elidedText(
             trail, Qt.TextElideMode.ElideLeft, max(0, self.width() - 22)
         ))
@@ -305,7 +320,7 @@ class CodeEditor(QsciScintilla):
         font = QFont(font_family, font_size)
 
         lexer = None
-        if file_kind(basename) == "dockerfile":
+        if self.is_dockerfile:
             lexer = DockerfileLexer(self)
         elif ext == ".py":
             lexer = QsciLexerPython(self)
@@ -317,7 +332,7 @@ class CodeEditor(QsciScintilla):
             lexer = QsciLexerSQL(self)
         elif ext == ".json":
             lexer = QsciLexerJSON(self)
-        elif ext in (".yaml", ".yml"):
+        elif ext in YAML_SUFFIXES:
             lexer = QsciLexerYAML(self)
         elif file_kind(basename) == "ignore":
             lexer = QsciLexerProperties(self)
@@ -369,19 +384,26 @@ class CodeEditor(QsciScintilla):
 
     def _on_text_changed(self):
         """Debounce autocompletion request on text modification."""
-        if not self.hasFocus() or not (self.is_dockerfile or self.filepath.endswith((".py", ".rs"))):
+        if not self.hasFocus() or not (self.yaml or self.is_dockerfile or self.filepath.endswith((".py", ".rs"))):
             return
         self._debounce_timer.start()
 
     def _on_cursor_changed(self, line: int, col: int):
         """Update cursor info and show diagnostic hint if line has lint issue."""
         self.cursor_info_changed.emit(line + 1, col + 1)
+        self.show_diagnostic(line)
+
+    def show_diagnostic(self, line):
         if line in self._diagnostics:
             messages = [f"[{d['code']}] {d['message']}" for d in self._diagnostics[line]]
             clean = " ".join(" | ".join(messages).splitlines()).strip()
             if len(clean) > 90:
                 clean = clean[:87] + "..."
+            self._showing_diagnostic = True
             self.status_message_requested.emit(clean)
+        elif self._showing_diagnostic:
+            self._showing_diagnostic = False
+            self.status_message_requested.emit("Listo")
 
     def _trigger_rust_completion(self):
         """Instant low-consumption autocompletion for Rust in memory (0 MB extra RAM)."""
@@ -433,8 +455,10 @@ class CodeEditor(QsciScintilla):
             self.showUserList(self.LIST_ID_AUTOCOMPLETE, candidates[:60])
             self._apply_autocomplete_style()
 
-    def _trigger_completion(self):
-        """Send completion request: in-memory for Rust, LSP worker for Python."""
+    def _trigger_completion(self, manual=False):
+        if self.yaml:
+            self.yaml.complete(manual)
+            return
         if self.is_dockerfile:
             if not self.hasFocus():
                 return
@@ -524,7 +548,7 @@ class CodeEditor(QsciScintilla):
             self.insert(chosen_text)
 
     def set_diagnostics(self, diagnostics: list):
-        """Update margin markers with Ruff lint results."""
+        """Update margin markers for the current document."""
         self.markerDeleteAll(self.error_marker_id)
         self.markerDeleteAll(self.warning_marker_id)
         self._diagnostics.clear()
@@ -556,8 +580,31 @@ class CodeEditor(QsciScintilla):
             return
 
         if ctrl and not shift and event.key() == Qt.Key.Key_Space:
-            self._trigger_completion()
+            self._debounce_timer.stop()
+            self._trigger_completion(manual=True)
             event.accept()
             return
+
+        if self.yaml and event.key() == Qt.Key.Key_F8 and self._diagnostics:
+            current = self.getCursorPosition()[0]
+            lines = sorted(self._diagnostics)
+            target = next((line for line in lines if line > current), lines[0])
+            self.setCursorPosition(target, 0)
+            self.ensureLineVisible(target)
+            self.show_diagnostic(target)
+            return
+
+        if (self.yaml and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                and not self.hasSelectedText() and not self.SendScintilla(self.SCI_AUTOCACTIVE)):
+            line, col = self.getCursorPosition()
+            text = self.text(line).rstrip("\r\n")
+            if col == len(text) and re.match(r"^ *(?:- +)?[\w.-]+: *(?:#.*)?$", text):
+                indent = self.indentation(line) + (4 if text.lstrip().startswith("- ") else 2)
+                self.beginUndoAction()
+                super().keyPressEvent(event)
+                self.setIndentation(line + 1, indent)
+                self.setCursorPosition(line + 1, indent)
+                self.endUndoAction()
+                return
 
         super().keyPressEvent(event)

@@ -1,0 +1,8 @@
+{
+  "name": "pymint-actions",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@actions/languageserver": "0.3.62"
+  }
+}

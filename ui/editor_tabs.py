@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
     QTabWidget,
 )
 
+from core.actions_server import ActionsServer
 from core.config import settings
 from core.linter_runner import LinterRunner
 from ui.code_editor import CodeEditor
@@ -25,6 +26,7 @@ class EditorTabs(QTabWidget):
     """Tabbed container for code editor instances."""
 
     file_opened = pyqtSignal(str)
+    editor_closing = pyqtSignal(object)
     file_saved = pyqtSignal(str)
     active_editor_changed = pyqtSignal(object)  # CodeEditor or None
     status_message_requested = pyqtSignal(str)
@@ -33,6 +35,8 @@ class EditorTabs(QTabWidget):
         super().__init__(parent)
         self.lsp_worker = lsp_worker
         self.theme = theme_dict or get_theme(settings.get_theme())
+        self.actions_server = ActionsServer(self)
+        self.actions_server.unavailable.connect(self.status_message_requested)
         self.linter = LinterRunner(self)
         self.setTabsClosable(True)
         self.setMovable(True)
@@ -90,6 +94,7 @@ class EditorTabs(QTabWidget):
 
     def close_all(self):
         """Cleanly terminates linter before closing."""
+        self.actions_server.stop()
         self.linter.stop_all()
 
     def _apply_tab_style(self):
@@ -128,6 +133,7 @@ class EditorTabs(QTabWidget):
         editor = CodeEditor(
             filepath=filepath,
             lsp_worker=self.lsp_worker,
+            actions_server=self.actions_server,
             theme_dict=self.theme,
             parent=self,
         )
@@ -149,6 +155,8 @@ class EditorTabs(QTabWidget):
         self.setCurrentIndex(index)
 
         settings.add_recent_file(filepath)
+        if editor.yaml:
+            editor.yaml.start()
         self.file_opened.emit(filepath)
 
         # Run initial linter check if python or rust
@@ -275,9 +283,12 @@ class EditorTabs(QTabWidget):
             elif resp == QMessageBox.StandardButton.Cancel:
                 return False
 
+        self.editor_closing.emit(widget)
         self.removeTab(index)
         self._editors.pop(filepath, None)
         self._modified_states.pop(filepath, None)
         widget._debounce_timer.stop()
+        if widget.yaml:
+            widget.yaml.stop()
         widget.deleteLater()
         return True
